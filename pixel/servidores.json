@@ -1,12 +1,12 @@
 [
 	{
-		"nome": "Mascote",
 		"descricao": "Servidor principal",
-		"endereco": ""
+		"endereco": "177.156.145.186",
+		"nome": "Mascote"
 	},
 	{
-		"nome": "Abismo",
 		"descricao": "Novo servidor em breve",
+		"nome": "Abismo",
 		"trancado": true
 	}
 ]

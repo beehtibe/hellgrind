@@ -54,7 +54,10 @@ func _router_answered(upnp: UPNP, address: String, problem: String) -> void:
 	_say("")
 	if problem != "":
 		_say(problem)
-		_say("Veja no ONLINE.md a parte \"Se o servidor avisar um problema\".")
+		_say("Abra no roteador as portas UDP %d e %d para este PC (ONLINE.md, \"Se o servidor avisar um problema\")." % [Net.PORT, Net.STATUS_PORT])
+		_say("Descobrindo o endereço público pela internet...")
+		_ask_internet()
+		return
 	elif address == "" or _is_inside(address):
 		_say("A porta abriu, mas sua operadora não deu um endereço público (CGNAT).")
 		_say("Assim ninguém de fora consegue entrar. Veja o ONLINE.md.")
@@ -66,6 +69,34 @@ func _router_answered(upnp: UPNP, address: String, problem: String) -> void:
 			_say("Para os amigos receberem, rode \"Publicar atualizacao.bat\".")
 	_say("")
 	_say("Deixe esta janela aberta. Fechar desliga o servidor.")
+
+
+## Sem UPnP: pergunta o endereco publico a um servico da internet e salva no Mascote do mesmo jeito.
+## (Os amigos so entram se as portas estiverem abertas no roteador.)
+func _ask_internet() -> void:
+	var http := HTTPRequest.new()
+	http.timeout = 10.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _headers, body: PackedByteArray):
+		http.queue_free()
+		var address := body.get_string_from_utf8().strip_edges()
+		if result != HTTPRequest.RESULT_SUCCESS or code != 200 or address.count(".") != 3:
+			_say("Não consegui descobrir o endereço público (sem internet?).")
+		elif _is_inside(address):
+			_say("Sua operadora não deu um endereço público (CGNAT): ninguém de fora consegue entrar. Veja o ONLINE.md.")
+		else:
+			_public = address
+			_say("Endereço público encontrado.")
+			if ServerList.hosting(NAME, address):
+				_say("O endereço do %s mudou e já foi salvo no jogo." % NAME)
+				_say("Para os amigos receberem, rode \"Publicar atualizacao.bat\".")
+			else:
+				_say("O endereço do %s já estava salvo." % NAME)
+		_say("")
+		_say("Deixe esta janela aberta. Fechar desliga o servidor."))
+	if http.request("https://api.ipify.org") != OK:
+		http.queue_free()
+		_say("Não consegui descobrir o endereço público.")
 
 
 ## Endereco que so vale dentro de uma rede (de casa ou da operadora).

@@ -203,10 +203,11 @@ func _state_of(entry: Dictionary) -> Dictionary:
 		return _reply_state(local, true)
 	var address: String = entry.get("endereco", "")
 	if address == "":
-		return {"state": "offline"} if local.get("first", -1.0) >= 0.0 and _late(local) else {"state": "consultando"}
+		return {"state": "offline", "no_address": true} if local.get("first", -1.0) >= 0.0 and _late(local) else {"state": "consultando"}
 	var probe: Dictionary = _probes.get(address, {})
 	if probe.get("reply", {}).is_empty():
-		return {"state": "offline"} if _late(probe) else {"state": "consultando"}
+		# Sem resposta na porta da consulta: o servidor pode estar ligado mesmo assim (porta 7778 fechada no roteador).
+		return {"state": "mudo"} if _late(probe) else {"state": "consultando"}
 	return _reply_state(probe, false)
 
 
@@ -242,7 +243,7 @@ func _server_card(entry: Dictionary, info: Dictionary) -> void:
 		_fill_servers())
 	_server_row.add_child(card)
 
-	var color: Color = {"online": GREEN, "offline": RED, "versao": GOLD, "trancado": Color(0.45, 0.42, 0.4)}.get(info.state, Color(0.7, 0.66, 0.6))
+	var color: Color = {"online": GREEN, "offline": RED, "versao": GOLD, "mudo": GOLD, "trancado": Color(0.45, 0.42, 0.4)}.get(info.state, Color(0.7, 0.66, 0.6))
 	var light := Control.new()
 	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	light.position = Vector2(22, 26)
@@ -264,9 +265,12 @@ func _server_card(entry: Dictionary, info: Dictionary) -> void:
 		"online":
 			detail.text = "%d de %d jogando  ·  %s" % [info.players, info.max, "neste computador" if info.here else "%d ms" % info.ping]
 		"offline":
-			detail.text = "Desligado agora" + ("  ·  " + about if about != "" else "")
+			detail.text = "Ainda sem endereço publicado" if info.get("no_address", false) \
+					else "Desligado agora" + ("  ·  " + about if about != "" else "")
 		"versao":
 			detail.text = "Versão diferente: atualize o jogo pelo lançador"
+		"mudo":
+			detail.text = "Não respondeu à consulta  ·  tente conectar"
 		"trancado":
 			detail.text = about if about != "" else "Em breve"
 		_:
@@ -277,7 +281,7 @@ func _server_card(entry: Dictionary, info: Dictionary) -> void:
 	card.add_child(detail)
 
 	var tag := Label.new()
-	tag.text = {"online": "ONLINE", "offline": "OFFLINE", "versao": "ONLINE", "trancado": "TRANCADO"}.get(info.state, "...")
+	tag.text = {"online": "ONLINE", "offline": "OFFLINE", "versao": "ONLINE", "mudo": "SEM STATUS", "trancado": "TRANCADO"}.get(info.state, "...")
 	_style_text(tag, 14, color, 4)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	tag.position = Vector2(WIDTH - 130, 8)
