@@ -4,10 +4,10 @@ extends Control
 
 var _log: PackedStringArray = []
 var _label := Label.new()
-var _copy := Button.new()
 var _router := Thread.new()          # a conversa com o roteador demora: nao pode travar o servidor
 var _upnp: UPNP                      # so fica preenchido se a porta foi mesmo aberta
 var _public := ""
+const NAME := "Mascote"              # o nome do servidor na lista do Jogar Online (servidores.json)
 
 
 func _ready() -> void:
@@ -18,13 +18,6 @@ func _ready() -> void:
 	_label.position = Vector2(20, 16)
 	_label.add_theme_font_size_override("font_size", 16)
 	add_child(_label)
-	_copy.position = Vector2(20, 464)
-	_copy.add_theme_font_size_override("font_size", 18)
-	_copy.visible = false
-	_copy.pressed.connect(func():
-		DisplayServer.clipboard_set(_public)
-		_copy.text = "Copiado! Agora cole na conversa com seu amigo")
-	add_child(_copy)
 	Net.server_log.connect(_say)
 	var error := Net.start_server()
 	if error != "":
@@ -35,7 +28,7 @@ func _ready() -> void:
 		if address.count(".") == 3 and not address.begins_with("127.") and not address.begins_with("169.254."):
 			addresses.append(address)
 	_say("Servidor ligado na porta %d (UDP)." % Net.PORT)
-	_say("VOCÊ, neste PC, conecta em:  127.0.0.1")
+	_say("VOCÊ, neste PC: Jogar Online → %s (entra direto neste computador)." % NAME)
 	_say("Amigo na sua casa (mesmo roteador):  %s" % ",  ".join(addresses))
 	_say("Amigo em OUTRA casa: perguntando ao roteador, aguarde...")
 	_router.start(_open_port)
@@ -65,9 +58,10 @@ func _router_answered(upnp: UPNP, address: String, problem: String) -> void:
 		_say("Assim ninguém de fora consegue entrar. Veja o ONLINE.md.")
 	else:
 		_public = address
-		_say("PRONTO. Amigo em outra casa conecta em:  %s" % address)
-		_copy.text = "Copiar o endereço do amigo"
-		_copy.visible = true
+		_say("PRONTO. Os amigos entram escolhendo o servidor \"%s\" no Jogar Online." % NAME)
+		if ServerList.hosting(NAME, address):
+			_say("O endereço do %s mudou e já foi salvo no jogo." % NAME)
+			_say("Para os amigos receberem, rode \"Publicar atualizacao.bat\".")
 	_say("")
 	_say("Deixe esta janela aberta. Fechar desliga o servidor.")
 

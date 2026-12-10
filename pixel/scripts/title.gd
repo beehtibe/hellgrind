@@ -17,7 +17,8 @@ static var return_to := ""
 var main_page := VBoxContainer.new()
 var online_page := VBoxContainer.new()
 var _name_box := LineEdit.new()
-var _server_box := LineEdit.new()
+var _server := ""                  # nome do servidor escolhido ("Mascote"); o endereco fica escondido
+var _server_row := VBoxContainer.new()
 var _connect: Button
 var class_page: ClassSelect    # so existe enquanto a escolha de classe esta aberta
 var character_page: CharacterSelect    # so existe enquanto a lista de personagens esta aberta
@@ -137,18 +138,25 @@ func _play() -> void:
 # --------------------------------------------------------------------- online
 
 func _build_online() -> void:
-	for row in [[_name_box, "Seu nome", "nome", 16], [_server_box, "Endereço do servidor", "servidor", 64]]:
-		var box: LineEdit = row[0]
-		var title := Label.new()
-		title.text = row[1]
-		_style_text(title, 16, PARCHMENT, 5)
-		online_page.add_child(title)
-		box.text = Options.read(row[2])
-		box.max_length = row[3]
-		box.custom_minimum_size = Vector2(WIDTH, 44)
-		box.add_theme_font_size_override("font_size", 20)
-		box.text_submitted.connect(func(_text): _join())
-		online_page.add_child(box)
+	var title := Label.new()
+	title.text = "Seu nome"
+	_style_text(title, 16, PARCHMENT, 5)
+	online_page.add_child(title)
+	_name_box.text = Options.read("nome")
+	_name_box.max_length = 16
+	_name_box.custom_minimum_size = Vector2(WIDTH, 44)
+	_name_box.add_theme_font_size_override("font_size", 20)
+	_name_box.text_submitted.connect(func(_text): _join())
+	online_page.add_child(_name_box)
+	var pick := Label.new()
+	pick.text = "Servidor"
+	_style_text(pick, 16, PARCHMENT, 5)
+	online_page.add_child(pick)
+	_server_row.add_theme_constant_override("separation", 8)
+	online_page.add_child(_server_row)
+	_server = Options.read("servidor")
+	_fill_servers()
+	_fetch_servers()
 	_connect = _button(online_page, "Conectar", _join, 24, 60)
 	_button(online_page, "Voltar", func():
 		Net.leave()
@@ -156,6 +164,37 @@ func _build_online() -> void:
 	Net.connected.connect(_on_connected)
 	Net.failed.connect(_on_failed)
 	Net.dropped.connect(_on_failed.bind("Conexão perdida"))
+
+
+## Um botao por servidor; o escolhido fica dourado. So o nome aparece.
+func _fill_servers() -> void:
+	for old in _server_row.get_children():
+		old.queue_free()
+	var names := ServerList.names()
+	if not names.has(_server):
+		_server = names[0]
+	for server_name: String in names:
+		var button := _button(_server_row, server_name, func():
+			_server = server_name
+			_fill_servers(), 20, 46)
+		if server_name == _server:
+			button.text = "»  %s  «" % server_name
+			button.add_theme_color_override("font_color", GOLD)
+			button.add_theme_stylebox_override("normal", _box(Color(0.24, 0.14, 0.05, 0.96), GOLD))
+
+
+## Busca no GitHub a lista mais nova (o endereco do Mascote muda de vez em quando).
+func _fetch_servers() -> void:
+	var http := HTTPRequest.new()
+	http.timeout = 6.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _headers, body: PackedByteArray):
+		if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+			ServerList.take_remote(body.get_string_from_utf8())
+			_fill_servers()
+		http.queue_free())
+	if http.request(ServerList.REMOTE) != OK:
+		http.queue_free()
 
 
 func _show_online(open: bool) -> void:
@@ -173,10 +212,14 @@ func _join() -> void:
 		_connect.text = "Escreva um nome primeiro"
 		return
 	Options.write("nome", _name_box.text.strip_edges())
-	Options.write("servidor", _server_box.text.strip_edges())
+	Options.write("servidor", _server)
+	var address := ServerList.address_of(_server)
+	if address == "":
+		_connect.text = "%s está sem endereço ainda" % _server
+		return
 	_connect.text = "Conectando..."
 	_connect.disabled = true
-	Net.join(_server_box.text, _name_box.text)
+	Net.join(address, _name_box.text)
 
 
 func _on_connected() -> void:
