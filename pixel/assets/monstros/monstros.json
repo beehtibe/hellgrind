@@ -1,0 +1,1180 @@
+{
+ "guerreiro": {
+  "celula": [
+   144,
+   112
+  ],
+  "ancora": [
+   72,
+   74
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "arqueiro": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   64
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "piromante": {
+  "celula": [
+   128,
+   112
+  ],
+  "ancora": [
+   64,
+   80
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "criomante": {
+  "celula": [
+   128,
+   112
+  ],
+  "ancora": [
+   64,
+   80
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "ossinho": {
+  "celula": [
+   96,
+   80
+  ],
+  "ancora": [
+   48,
+   54
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "guardiao": {
+  "celula": [
+   136,
+   112
+  ],
+  "ancora": [
+   68,
+   78
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "colosso": {
+  "celula": [
+   160,
+   128
+  ],
+  "ancora": [
+   80,
+   90
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "rei": {
+  "celula": [
+   216,
+   168
+  ],
+  "ancora": [
+   108,
+   118
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "diabrete": {
+  "celula": [
+   96,
+   80
+  ],
+  "ancora": [
+   48,
+   54
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "esfolado": {
+  "celula": [
+   144,
+   112
+  ],
+  "ancora": [
+   72,
+   74
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "podre": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   64
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "parasita": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   64
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "demonio": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   64
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "brutamontes": {
+  "celula": [
+   136,
+   104
+  ],
+  "ancora": [
+   68,
+   74
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "golem": {
+  "celula": [
+   160,
+   128
+  ],
+  "ancora": [
+   80,
+   90
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "carniceiro": {
+  "celula": [
+   144,
+   120
+  ],
+  "ancora": [
+   72,
+   82
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "automato": {
+  "celula": [
+   160,
+   136
+  ],
+  "ancora": [
+   80,
+   98
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "gargula": {
+  "celula": [
+   192,
+   152
+  ],
+  "ancora": [
+   96,
+   104
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "anjo": {
+  "celula": [
+   208,
+   168
+  ],
+  "ancora": [
+   104,
+   114
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "serafim": {
+  "celula": [
+   320,
+   256
+  ],
+  "ancora": [
+   160,
+   176
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "aranha": {
+  "celula": [
+   96,
+   88
+  ],
+  "ancora": [
+   48,
+   58
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "lobo": {
+  "celula": [
+   112,
+   96
+  ],
+  "ancora": [
+   56,
+   62
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "salamandra": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   58
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "espectro": {
+  "celula": [
+   112,
+   112
+  ],
+  "ancora": [
+   56,
+   84
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "sentinela": {
+  "celula": [
+   112,
+   112
+  ],
+  "ancora": [
+   56,
+   84
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "rato": {
+  "celula": [
+   128,
+   96
+  ],
+  "ancora": [
+   64,
+   64
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "corvo": {
+  "celula": [
+   144,
+   128
+  ],
+  "ancora": [
+   72,
+   96
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "morcego": {
+  "celula": [
+   160,
+   136
+  ],
+  "ancora": [
+   80,
+   96
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "sapo": {
+  "celula": [
+   136,
+   120
+  ],
+  "ancora": [
+   72,
+   88
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "cogumelo": {
+  "celula": [
+   128,
+   128
+  ],
+  "ancora": [
+   64,
+   96
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ },
+ "escorpiao": {
+  "celula": [
+   144,
+   128
+  ],
+  "ancora": [
+   72,
+   80
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
+ }
+}

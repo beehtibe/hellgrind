@@ -1,0 +1,23 @@
+# Gerado por ferramentas/recortar_molduras_chefe.py: o vao da barra em cada moldura (pixels do desenho).
+const SLOTS := {
+	"cripta": Rect2(53, 30, 214, 24),
+	"toca": Rect2(53, 31, 214, 25),
+	"lodacal": Rect2(53, 29, 215, 24),
+	"ossario": Rect2(52, 30, 216, 25),
+	"catacumba": Rect2(53, 31, 214, 25),
+	"forja": Rect2(52, 40, 215, 25),
+	"cristal": Rect2(53, 42, 215, 24),
+	"escavacao": Rect2(53, 32, 215, 25),
+	"calabouco": Rect2(52, 38, 216, 24),
+	"salao": Rect2(53, 44, 214, 24),
+	"tumulo": Rect2(53, 45, 213, 24),
+	"vulcao": Rect2(54, 41, 212, 24),
+	"ninho": Rect2(54, 38, 212, 24),
+	"caverna_gelo": Rect2(54, 37, 212, 24),
+	"abismo": Rect2(54, 45, 213, 24),
+	"poco": Rect2(54, 44, 213, 24),
+	"geodo": Rect2(53, 40, 213, 24),
+	"fundicao": Rect2(52, 39, 215, 24),
+	"olho": Rect2(54, 42, 211, 24),
+	"catedral": Rect2(54, 46, 212, 25),
+}

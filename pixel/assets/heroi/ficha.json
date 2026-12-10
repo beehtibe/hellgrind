@@ -1,0 +1,157 @@
+{
+ "celula": [
+  128,
+  128
+ ],
+ "ancora": [
+  64,
+  96
+ ],
+ "colunas": 20,
+ "materiais": 16,
+ "anims": {
+  "idle": {
+   "inicio": 0,
+   "quadros": 4,
+   "direcoes": 8,
+   "fps": 4
+  },
+  "walk": {
+   "inicio": 32,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 12
+  },
+  "run": {
+   "inicio": 96,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 15
+  },
+  "attack": {
+   "inicio": 160,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 17
+  },
+  "attack2": {
+   "inicio": 224,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 17
+  },
+  "cast": {
+   "inicio": 288,
+   "quadros": 7,
+   "direcoes": 8,
+   "fps": 14
+  },
+  "hit": {
+   "inicio": 344,
+   "quadros": 3,
+   "direcoes": 8,
+   "fps": 12
+  },
+  "death": {
+   "inicio": 368,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 10
+  },
+  "spin": {
+   "inicio": 432,
+   "quadros": 1,
+   "direcoes": 16,
+   "fps": 1
+  },
+  "dash": {
+   "inicio": 448,
+   "quadros": 6,
+   "direcoes": 8,
+   "fps": 18
+  },
+  "leap": {
+   "inicio": 496,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 10
+  },
+  "sweep": {
+   "inicio": 560,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 14
+  },
+  "raise": {
+   "inicio": 624,
+   "quadros": 7,
+   "direcoes": 8,
+   "fps": 12
+  },
+  "walk_mago": {
+   "inicio": 680,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 12
+  },
+  "run_mago": {
+   "inicio": 744,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 15
+  },
+  "dash_mago": {
+   "inicio": 808,
+   "quadros": 6,
+   "direcoes": 8,
+   "fps": 18
+  },
+  "sit": {
+   "inicio": 856,
+   "quadros": 5,
+   "direcoes": 8,
+   "fps": 14
+  }
+ },
+ "lamina": [],
+ "conjuntos": [
+  "ferro",
+  "dourada",
+  "sombria",
+  "pano",
+  "cripta",
+  "toca",
+  "lodacal",
+  "ossario",
+  "catacumba",
+  "forja",
+  "cristal",
+  "escavacao",
+  "calabouco",
+  "salao"
+ ],
+ "camadas": [
+  "corpo",
+  "elmo",
+  "peitoral",
+  "luvas",
+  "calcas",
+  "botas",
+  "arma",
+  "arma2",
+  "machado",
+  "martelo",
+  "maca",
+  "maca2",
+  "elmo_dourada",
+  "elmo_sombria",
+  "elmo_cometa",
+  "corpo2m",
+  "peitoral2m",
+  "luvas2m",
+  "adaga",
+  "adaga2",
+  "arco",
+  "cajado"
+ ]
+}

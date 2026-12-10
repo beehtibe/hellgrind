@@ -1,0 +1,34 @@
+{
+ "anims": {
+  "idle": {
+   "inicio": 0,
+   "quadros": 4,
+   "direcoes": 8,
+   "fps": 4
+  },
+  "run": {
+   "inicio": 32,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 15
+  },
+  "walk": {
+   "inicio": 96,
+   "quadros": 8,
+   "direcoes": 1,
+   "fps": 12
+  },
+  "run_mago": {
+   "inicio": 104,
+   "quadros": 8,
+   "direcoes": 8,
+   "fps": 15
+  },
+  "walk_mago": {
+   "inicio": 168,
+   "quadros": 8,
+   "direcoes": 1,
+   "fps": 12
+  }
+ }
+}
