@@ -6,6 +6,8 @@ config_version=5
 config/name="Hellgrind Launcher"
 run/main_scene="res://launcher.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.024, 0.02, 0.031, 1)
 
 [display]
 

@@ -44,6 +44,9 @@ var notes := Label.new()
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Hellgrind")
+	var icon := Image.load_from_file(ProjectSettings.globalize_path("res://icone.png"))
+	if icon:
+		DisplayServer.set_icon(icon)
 	root = ProjectSettings.globalize_path("res://").trim_suffix("/").get_base_dir()
 	_build()
 	local = _read_json(root.path_join(MANIFEST))
@@ -52,7 +55,26 @@ func _ready() -> void:
 		_ready_to_play("Pasta de desenvolvimento: sem atualização automática.", DIM)
 		return
 	_show_version(local)
+	_fix_shortcuts()
 	_check()
+
+
+## Instalacoes antigas nao tinham atalho na pasta do jogo nem o icone: cria/arruma uma vez.
+func _fix_shortcuts() -> void:
+	var folder_link := root.path_join("Hellgrind.lnk")
+	var ico := root.path_join("launcher/hellgrind.ico")
+	if FileAccess.file_exists(folder_link) or not FileAccess.file_exists(ico):
+		return
+	var win := func(path: String) -> String: return path.replace("/", "\\").replace("'", "''")
+	var script := "$s = New-Object -ComObject WScript.Shell; "
+	script += "$alvos = @('%s', ([Environment]::GetFolderPath('Desktop') + '\\Hellgrind.lnk'), ([Environment]::GetFolderPath('Programs') + '\\Hellgrind\\Hellgrind.lnk')); " % win.call(folder_link)
+	script += "foreach ($a in $alvos) { if ($a -eq $alvos[0] -or (Test-Path -LiteralPath $a)) { "
+	script += "$l = $s.CreateShortcut($a); $l.TargetPath = '%s'; " % win.call(OS.get_executable_path())
+	script += "$l.Arguments = '--path \"%s\"'; $l.WorkingDirectory = '%s'; " % [win.call(root.path_join("launcher")), win.call(root)]
+	script += "$l.IconLocation = '%s,0'; $l.Save() } }" % win.call(ico)
+	# Codificado para as aspas e espacos dos caminhos chegarem inteiros no PowerShell.
+	var encoded := Marshalls.raw_to_base64(script.to_utf16_buffer())
+	OS.create_process("powershell", ["-NoProfile", "-WindowStyle", "Hidden", "-EncodedCommand", encoded])
 
 
 # ---------------------------------------------------------------- atualizacao

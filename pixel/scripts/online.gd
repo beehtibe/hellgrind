@@ -13,7 +13,7 @@ const XP_BONUS := 0.5              # cada companheiro no mapa soma isto ao total
 const PLACE_TIMEOUT := 6.0
 ## efeitos que um outro jogador pode mandar desenhar
 const EFFECTS := ["ghost", "spark", "dust", "slam", "blast", "burning_ground", "flame_arc", "shield_burst", "level_up_burst", "well_splash",
-		"smoke_puff", "smoke_cloud", "trap_mark", "trap_snap", "trap_gone", "ground_prop", "lightning", "sky_strike", "column", "rune_circle", "shockwave",
+		"smoke_puff", "smoke_cloud", "trap_mark", "trap_snap", "trap_gone", "ground_prop", "prop", "prop_art", "prop_kick", "prop_gone", "chain", "lightning", "sky_strike", "column", "rune_circle", "shockwave",
 		"frost_nova", "explosion", "rise", "splash", "aura_pulse", "crater", "wall_flames", "vortex",
 		"thrust", "whirl", "execution", "shadow_step", "buff", "acid_pool",
 		"holy_burst", "war_cry", "quake", "charge",

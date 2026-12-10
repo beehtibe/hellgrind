@@ -6,6 +6,7 @@ var player                  # o Player daqui ou o RemoteHero de outro jogador
 var echo := Callable()      # online: (nome, argumentos) repete o efeito na tela dos outros
 var _quiet := 0             # dentro de um efeito composto, as partes nao sao repetidas a parte
 var _traps := {}            # onde -> desenho da armadilha
+var _props := {}            # objetos das habilidades no mundo (balestra, estandarte, falcao...): chave -> no
 var aura := 0.0             # raio da Nova Arcana ligada (0 = desligada)
 var _aura_nodes: Array = []
 var _plates: Array = []      # placas da Barreira Arcana
@@ -46,6 +47,7 @@ func advance(delta: float) -> void:
 	_dome_back.queue_redraw()
 	_update_aura(delta)
 	_update_plates()
+	_update_props()
 
 
 # ------------------------------------------------------------------ investida
@@ -62,10 +64,11 @@ func hush(on: bool) -> void:
 
 ## Tira o que e desta pessoa (outro jogador que saiu).
 func dispose() -> void:
-	for node in [_dome, _dome_back] + _traps.values():
+	for node in [_dome, _dome_back] + _traps.values() + _props.values():
 		if is_instance_valid(node):
 			node.queue_free()
 	_traps.clear()
+	_props.clear()
 	_drop(_aura_nodes)
 	_drop(_plates)
 
@@ -402,15 +405,183 @@ func ground_prop(at: Vector3, kind: String) -> void:
 	glint.tween_property(body, "self_modulate", Color.WHITE, 0.4)
 
 
-## A balestra dispara: recua um pouco.
-func prop_kick(at: Vector3) -> void:
-	var node: Node2D = _traps.get(at)
+# ------------------------------------------------------------------ objetos das habilidades
+
+## Poe no mundo o objeto de uma habilidade. art: nome do desenho em assets/efeitos ("balestra_2") ou da animacao
+## ("falcao": usa falcao_0, falcao_1...). opts: "flat" (deitado no chao, ex.: rede), "lift" (pixels acima do chao,
+## para o que voa), "scale", "alpha", "frames" (quantos quadros), "fps", "drop" (cai e quica), "shadow".
+func prop(key: String, at: Vector3, art: String, opts := {}) -> void:
+	_tell("prop", [key, at, art, opts])
+	_free_prop(key)
+	var node := Node2D.new()
+	node.position = Iso.to_screen(at).round()
+	var flat: bool = opts.get("flat", false)
+	if opts.get("shadow", not flat):
+		var shadow := Sprite2D.new()
+		shadow.name = "shadow"
+		shadow.texture = Iso.spot(int(opts.get("shadow_w", 34)), int(opts.get("shadow_w", 34)) / 2, Color(0, 0, 0, 0.45), 3)
+		node.add_child(shadow)
+	var body := Sprite2D.new()
+	body.name = "body"
+	var frames: int = opts.get("frames", 0)
+	var first: String = art + "_0" if frames > 0 else art
+	body.texture = load("res://assets/efeitos/%s.png" % first)
+	var height: float = body.texture.get_height()
+	body.offset = Vector2(0, 0 if flat else -height * 0.5 + 2.0)
+	body.position.y = -float(opts.get("lift", 0.0))
+	body.scale = opts.get("scale", Vector2.ONE)
+	body.modulate.a = opts.get("alpha", 1.0)
+	node.add_child(body)
+	node.set_meta("art", art)
+	node.set_meta("frames", frames)
+	node.set_meta("fps", float(opts.get("fps", 8.0)))
+	node.set_meta("first", 0)
+	node.set_meta("born", _clock)
+	if flat:
+		node.z_index = -1
+		world.add_child(node)
+	else:
+		world.stage.add_child(node)
+	_props[key] = node
+	if opts.get("drop", false):
+		var rest := body.position.y
+		body.position.y = rest - 16.0
+		var fall := node.create_tween()
+		fall.tween_property(body, "position:y", rest, 0.16).set_ease(Tween.EASE_IN)
+		fall.tween_property(body, "position:y", rest - 5.0, 0.07)
+		fall.tween_property(body, "position:y", rest, 0.07)
+	else:
+		body.modulate.a = 0.0
+		node.create_tween().tween_property(body, "modulate:a", float(opts.get("alpha", 1.0)), 0.2)
+
+
+func has_prop(key: String) -> bool:
+	return _props.has(key)
+
+
+## Troca o desenho (direcao da balestra) ou a animacao (o falcao passa a mergulhar: first = 4).
+func prop_art(key: String, art: String, frames := 0, first := 0, fps := -1.0) -> void:
+	var node: Node2D = _props.get(key)
+	if node == null or (node.get_meta("art") == art and node.get_meta("first") == first and node.get_meta("frames") == frames):
+		return
+	_tell("prop_art", [key, art, frames, first, fps])
+	node.set_meta("art", art)
+	node.set_meta("frames", frames)
+	node.set_meta("first", first)
+	node.set_meta("born", _clock)
+	if fps > 0.0:
+		node.set_meta("fps", fps)
+	var body: Sprite2D = node.get_node("body")
+	body.texture = load("res://assets/efeitos/%s.png" % (art if frames == 0 else "%s_%d" % [art, first]))
+
+
+## Move o objeto (o que acompanha o heroi, o falcao voando). lift < 0 = mantem a altura.
+func prop_move(key: String, at: Vector3, lift := -1.0) -> void:
+	var node: Node2D = _props.get(key)
 	if node == null:
 		return
-	var body: Sprite2D = node.get_node("jaws")
+	node.position = Iso.to_screen(at).round()
+	if lift >= 0.0:
+		node.get_node("body").position.y = -lift
+
+
+## Vira o desenho para a esquerda (true) ou direita.
+func prop_flip(key: String, left: bool) -> void:
+	var node: Node2D = _props.get(key)
+	if node:
+		node.get_node("body").flip_h = left
+
+
+## Tranco de quem dispara (balestra, clone).
+func prop_kick(key: String) -> void:
+	_tell("prop_kick", [key])
+	var node: Node2D = _props.get(key)
+	if node == null:
+		return
+	var body: Sprite2D = node.get_node("body")
+	var base: Vector2 = body.scale.abs()
+	var sign_x := -1.0 if body.scale.x < 0.0 else 1.0
 	var kick := node.create_tween()
-	kick.tween_property(body, "scale", Vector2(0.92, 1.06), 0.05)
-	kick.tween_property(body, "scale", Vector2.ONE, 0.12)
+	kick.tween_property(body, "scale", Vector2(base.x * 0.9 * sign_x, base.y * 1.07), 0.05)
+	kick.tween_property(body, "scale", Vector2(base.x * sign_x, base.y), 0.12)
+
+
+## Tira o objeto, sumindo aos poucos.
+func prop_gone(key: String, fade := 0.3) -> void:
+	_tell("prop_gone", [key, fade])
+	var node: Node2D = _props.get(key)
+	if node == null:
+		return
+	_props.erase(key)
+	if fade <= 0.0:
+		node.queue_free()
+		return
+	var out := node.create_tween()
+	out.tween_property(node, "modulate:a", 0.0, fade)
+	out.tween_callback(node.queue_free)
+
+
+func _free_prop(key: String) -> void:
+	if _props.has(key) and is_instance_valid(_props[key]):
+		_props[key].queue_free()
+	_props.erase(key)
+
+
+## Corrente do Desafio: os elos se estendem ate o alvo, o gancho prende e ela volta puxando.
+func chain(from: Vector3, to: Vector3) -> void:
+	_tell("chain", [from, to])
+	var start := Iso.to_screen(from)
+	var end := Iso.to_screen(to)
+	var length := (end - start).length()
+	var node := Node2D.new()
+	node.position = start
+	node.rotation = (end - start).angle()
+	if cos(node.rotation) < 0.0:
+		node.scale.y = -1.0          # o gancho continua para cima quando a corrente vai para a esquerda
+	node.z_index = 3
+	world.add_child(node)
+	var link: Texture2D = load("res://assets/efeitos/corrente_elo.png")
+	var hook_art: Texture2D = load("res://assets/efeitos/corrente_gancho.png")
+	var links := Sprite2D.new()
+	links.texture = link
+	links.centered = false
+	links.offset = Vector2(0, -link.get_height() * 0.5)
+	links.region_enabled = true
+	links.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	links.region_rect = Rect2(0, 0, 0, link.get_height())
+	node.add_child(links)
+	var hook := Sprite2D.new()
+	hook.texture = hook_art
+	hook.centered = false
+	hook.offset = Vector2(0, -hook_art.get_height() * 0.5)
+	node.add_child(hook)
+	var reach := func(share: float) -> void:
+		var span := maxf(length * share - hook_art.get_width(), 0.0)
+		links.region_rect = Rect2(0, 0, span, link.get_height())
+		hook.position.x = span
+	reach.call(0.0)
+	var throw := node.create_tween()
+	throw.tween_method(reach, 0.0, 1.0, 0.13)
+	throw.tween_interval(0.08)
+	throw.tween_method(reach, 1.0, 0.0, 0.16)
+	throw.tween_callback(node.queue_free)
+
+
+## Passa os quadros das animacoes (4 quadros a partir de "first").
+func _update_props() -> void:
+	for key in _props.keys():
+		var node: Node2D = _props[key]
+		if not is_instance_valid(node):
+			_props.erase(key)
+			continue
+		var frames: int = node.get_meta("frames")
+		if frames <= 0:
+			continue
+		var step := int((_clock - float(node.get_meta("born"))) * float(node.get_meta("fps"))) % frames
+		var name := "%s_%d" % [node.get_meta("art"), int(node.get_meta("first")) + step]
+		var body: Sprite2D = node.get_node("body")
+		if body.texture.resource_path.get_file().get_basename() != name:
+			body.texture = load("res://assets/efeitos/%s.png" % name)
 
 
 ## A armadilha disparou: as mandibulas fecham, saltam e somem no chao.

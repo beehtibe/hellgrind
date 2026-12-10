@@ -30,6 +30,7 @@ var _cyclone_in := 0.0           # tempo ate a proxima volta do Ciclone ascendid
 var _sigils := {}                # Sentenca: monstros com selo -> geracao do selo (para espalhar)
 var main                          # o Main (sem tipo, para chamar as funcoes dele)
 var _zones: Array = []            # chao que fere de tempos em tempos: {"at", "radius", "left", "tick", "power", "kind"}
+var _prop_serial := 0             # nomes unicos dos objetos das habilidades no mundo (fx.prop)
 var _traps: Array = []            # armadilhas no chao: {"at", "radius", "power", "stun", "left", "node"}
 var _aura_in := 0.0              # tempo ate o proximo pulso da Nova Arcana
 
@@ -878,6 +879,9 @@ func update(delta: float) -> void:
 		zone.tick -= delta
 		if zone.get("follow", false) and main.player.state != Player.State.DEAD:
 			zone.at = main.player.pos
+			_follow_props(zone)
+		if zone.kind == "hawk":
+			_fly_hawk(zone, delta)
 		if zone.tick > 0.0:
 			continue
 		zone.tick += {"arrows": 0.4, "snow": 0.4, "vortex": 0.3, "web": 0.4, "hawk": 0.6, "stars": 0.22, "storm": 0.35}.get(zone.kind, 0.5)
@@ -915,6 +919,9 @@ func update(delta: float) -> void:
 		if zone.kind == "vortex" and zone.left <= 0.0:
 			main.fx.blast(zone.at, minf(zone.radius * 0.7, 2.0), ARCANE)
 			main._hit_area(zone.at, zone.radius * 0.7, zone.power * 3.0, 4.0, 0.0, true)
+	for zone in _zones:
+		if zone.left <= 0.0:
+			_drop_props(zone)
 	_zones = _zones.filter(func(zone): return zone.left > 0.0)
 	for trap in _traps.duplicate():
 		trap.left -= delta
@@ -942,14 +949,78 @@ func clear() -> void:
 	stop_cyclone()
 	_sigils.clear()
 	for zone in _zones:
-		if zone.kind == "turret":
-			main.fx.trap_gone(zone.at)
+		_drop_props(zone, 0.0)
 	_zones.clear()
 	for trap in _traps.duplicate():
 		_remove_trap(trap)
 
 
 # ------------------------------------------------------------------ habilidades novas (quarta coluna)
+
+const HAWK_HIGH := 64.0          # px acima do chao em que o falcao circula
+const HAWK_DIVE := 0.36          # segundos do mergulho (desce, agarra e sobe)
+const CLOUD_HIGH := 4.2          # metros de altura da nuvem da Trovoada
+
+
+func _prop_key(kind: String) -> String:
+	_prop_serial += 1
+	return "%s_%d" % [kind, _prop_serial]
+
+
+## Quantos quadros a animacao tem nos arquivos (0 = desenho unico, sem _0).
+func _frames(art: String, most := 4) -> int:
+	var count := 0
+	while count < 8 and ResourceLoader.exists("res://assets/efeitos/%s_%d.png" % [art, count]):
+		count += 1
+	return mini(count, most) if count > 0 else 0
+
+
+## Direcao na tela de `from` para `to`, nos 8 desenhos da balestra: 0 baixo, 1 baixo-direita ... 7 baixo-esquerda.
+func _dir8(from: Vector3, to: Vector3) -> int:
+	var screen := Iso.to_screen(to) - Iso.to_screen(from)
+	if screen.length() < 0.5:
+		return 0
+	return posmod(roundi((90.0 - rad_to_deg(screen.angle())) / 45.0), 8)
+
+
+func _cloud_base(zone: Dictionary) -> Vector3:
+	return zone.at + Vector3(randf_range(-0.8, 0.8), CLOUD_HIGH - 0.6, randf_range(-0.3, 0.3))
+
+
+func _follow_props(zone: Dictionary) -> void:
+	match zone.kind:
+		"banner", "storm":
+			main.fx.prop_move(zone.props[0], zone.at)
+		"clones":
+			for i in zone.props.size():
+				main.fx.prop_move(zone.props[i], zone.at + zone.spots[i])
+
+
+## O falcao circula sobre o heroi batendo as asas; no mergulho desce ate o alvo e volta a subir.
+func _fly_hawk(zone: Dictionary, delta: float) -> void:
+	var bird: String = zone.props[0]
+	var spot: Vector3
+	var lift := HAWK_HIGH
+	if zone.dive > 0.0:
+		zone.dive -= delta
+		var t := 1.0 - clampf(zone.dive / HAWK_DIVE, 0.0, 1.0)
+		var down := sin(t * PI)            # desce ate o alvo no meio do mergulho e sobe de novo
+		spot = zone.dive_from.lerp(zone.dive_to, minf(t * 1.8, 1.0))
+		lift = lerpf(HAWK_HIGH, 18.0, down)
+		if zone.dive <= 0.0:
+			main.fx.prop_art(bird, "falcao", 4, 0, 10.0)
+	else:
+		zone.angle += delta * 2.2
+		spot = zone.at + Vector3(cos(zone.angle) * 1.7, 0.0, sin(zone.angle) * 1.7)
+		spot = zone.bird.lerp(spot, minf(delta * 6.0, 1.0))
+	main.fx.prop_flip(bird, Iso.to_screen(spot).x < Iso.to_screen(zone.bird).x - 0.05)
+	zone.bird = spot
+	main.fx.prop_move(bird, spot, lift)
+
+
+func _drop_props(zone: Dictionary, fade := 0.4) -> void:
+	for key: String in zone.get("props", []):
+		main.fx.prop_gone(key, fade)
 
 ## O inimigo vivo mais perto de `aim`, ate `reach` metros do heroi e `near` do ponto ("" = nenhum).
 func _prey_near(aim: Vector3, reach: float, near := 3.0) -> Monster:
@@ -1028,14 +1099,19 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 				main._hurt_dummy(main._skill_damage(_n(id, "power")), 0.5, 0.0)
 		"estandarte":
 			var follow := hero.power("estandarte_segue") > 0.0
-			main.fx.column(player.pos, Color(1.0, 0.55, 0.25), 0.6)
-			main.fx.rune_circle(player.pos, _n(id, "radius"), Color(1.0, 0.5, 0.2), _n(id, "time"))
-			_zones.append({"at": player.pos, "radius": _n(id, "radius"), "left": _n(id, "time"), "tick": 0.0, "power": _n(id, "power"),
-					"kind": "banner", "bonus": Skills.banner_bonus(_level(id)), "follow": follow})
+			for old in _zones.filter(func(z): return z.kind == "banner"):
+				old.left = 0.0
+			var spot: Vector3 = player.pos if follow else main.world.free_spot(player.pos + forward * 0.9)
+			var banner := _prop_key("estandarte")
+			main.fx.prop(banner, spot, "estandarte", {"frames": _frames("estandarte"), "fps": 7.0, "drop": true, "shadow_w": 26})
+			main.fx.column(spot, Color(1.0, 0.55, 0.25), 0.6)
+			main.fx.rune_circle(spot, _n(id, "radius"), Color(1.0, 0.5, 0.2), _n(id, "time"))
+			_zones.append({"at": spot, "radius": _n(id, "radius"), "left": _n(id, "time"), "tick": 0.0, "power": _n(id, "power"),
+					"kind": "banner", "bonus": Skills.banner_bonus(_level(id)), "follow": follow, "props": [banner]})
 		"desafio":
 			var prey := _prey_near(aim, _n(id, "range"))
 			if prey:
-				main.fx.lightning(origin, prey.pos + Vector3.UP * 1.0, STEEL)
+				main.fx.chain(origin, prey.pos + Vector3.UP * 1.0)
 				var pull: Vector3 = player.pos - prey.pos
 				pull.y = 0.0
 				prey.knock(pull, minf(pull.length() * 3.2, 16.0))
@@ -1043,13 +1119,14 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 				main._hurt_monster(prey, main._skill_damage(_n(id, "power")))
 				main.fx.spark(prey.pos + Vector3.UP)
 			elif _dummy_near(aim, _n(id, "range")):
-				main.fx.lightning(origin, main.DUMMY_POS + Vector3.UP * 1.1, STEEL)
+				main.fx.chain(origin, main.DUMMY_POS + Vector3.UP * 1.1)
 				main._hurt_dummy(main._skill_damage(_n(id, "power")), 0.5, 0.0)
 			else:
-				main.fx.lightning(origin, origin + forward * 5.0, STEEL)
+				main.fx.chain(origin, origin + forward * 5.0)
 		"lanca":
 			for direction in _spread(forward, 1 + _extra(id), 0.2):
 				shoot(origin, direction, {"power": _n(id, "power"), "color": HOLY, "holy": true, "speed": 22.0, "magic": true,
+						"arrow": true, "style": "lanca_luz",
 						"trail": HOLY, "expose": [Skills.EXPOSE[id], _n(id, "time")], "range": 12.0})
 		"cruz":
 			_holy_cross(_spot(aim, 9.0))
@@ -1093,18 +1170,26 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 					"expose": [Skills.EXPOSE[id], _n(id, "time")], "mark": _n(id, "time"), "range": 12.0})
 		"teia":
 			var spot := _spot(aim, 9.0)
-			main.fx.rune_circle(spot, _n(id, "radius"), STEEL, _n(id, "time"))
+			var net := _prop_key("rede")
+			var wide: float = _n(id, "radius") * 2.0 * Iso.PPM / 98.0
+			main.fx.prop(net, spot, "rede", {"flat": true, "scale": Vector2(wide, wide)})
 			main.fx.dust(spot, 12)
-			_zones.append({"at": spot, "radius": _n(id, "radius"), "left": _n(id, "time"), "tick": 0.0, "power": _n(id, "power"), "kind": "web"})
+			_zones.append({"at": spot, "radius": _n(id, "radius"), "left": _n(id, "time"), "tick": 0.0, "power": _n(id, "power"), "kind": "web",
+					"props": [net]})
 		"clones":
 			var count := 3 + _extra(id)
 			var spots: Array = []
 			for i in count:
 				spots.append(Vector3(1.6, 0, 0).rotated(Vector3.UP, TAU * i / count + 0.4))
+			var shades: Array = []
 			for spot: Vector3 in spots:
 				main.fx.shadow_step(player.pos + spot)
+				var shade := _prop_key("clone")
+				main.fx.prop(shade, player.pos + spot, "clone", {"frames": _frames("clone", 4), "fps": 6.0, "alpha": 0.85, "shadow_w": 22})
+				main.fx.prop_flip(shade, spot.x < 0.0)
+				shades.append(shade)
 			_zones.append({"at": player.pos, "radius": 7.0, "left": _n(id, "time"), "tick": 0.2, "power": _n(id, "power"), "kind": "clones",
-					"spots": spots, "follow": true})
+					"spots": spots, "follow": true, "props": shades})
 		# --- arqueiro
 		"rajada":
 			for i in 5 + _extra(id):
@@ -1121,19 +1206,23 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 			_thunder_arrow(origin, forward)
 		"falcao":
 			for i in 1 + _extra(id):
-				_zones.append({"at": player.pos, "radius": 10.0, "left": _n(id, "time"), "tick": 0.15 * i, "power": _n(id, "power"), "kind": "hawk",
-						"prey": _prey_near(aim, 12.0, 4.0), "follow": true})
+				var bird := _prop_key("falcao")
+				main.fx.prop(bird, player.pos, "falcao", {"frames": 4, "fps": 10.0, "lift": HAWK_HIGH, "shadow_w": 18})
+				_zones.append({"at": player.pos, "radius": 10.0, "left": _n(id, "time"), "tick": 0.3 + 0.15 * i, "power": _n(id, "power"), "kind": "hawk",
+						"prey": _prey_near(aim, 12.0, 4.0), "follow": true, "props": [bird], "angle": TAU * i / (1 + _extra(id)),
+						"bird": player.pos, "dive": 0.0, "dive_from": player.pos, "dive_to": player.pos})
 			main.fx.dust(player.pos, 8)
 		"balestra":
 			var spot: Vector3 = main.world.free_spot(player.pos + forward * 1.3)
 			var turrets: Array = _zones.filter(func(z): return z.kind == "turret")
 			if turrets.size() >= 1 + _extra(id):
 				turrets[0].left = 0.0
-				main.fx.trap_gone(turrets[0].at)
-			# Vira para o lado do mouse na tela.
-			main.fx.ground_prop(spot, "balestra_e" if Iso.to_screen(aim).x < Iso.to_screen(spot).x else "balestra_d")
+			# Comeca virada para o mouse e depois gira para cada alvo.
+			var crossbow := _prop_key("balestra")
+			main.fx.prop(crossbow, spot, "balestra_%d" % _dir8(spot, aim), {"drop": true, "shadow_w": 36})
 			main.fx.dust(spot, 10)
-			_zones.append({"at": spot, "radius": 9.0, "left": _n(id, "time"), "tick": 0.3, "power": _n(id, "power"), "kind": "turret"})
+			_zones.append({"at": spot, "radius": 9.0, "left": _n(id, "time"), "tick": 0.3, "power": _n(id, "power"), "kind": "turret",
+					"props": [crossbow]})
 		# --- mago
 		"sifao":
 			_siphon(aim)
@@ -1156,6 +1245,7 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 		"lanca_gelo":
 			for direction in _spread(forward, 1 + _extra(id), 0.2):
 				shoot(origin, direction, {"power": _n(id, "power"), "color": ICE, "speed": 20.0, "trail": ICE, "magic": true,
+						"arrow": true, "style": "lanca_gelo",
 						"shatter": true, "stun": _n(id, "stun"), "range": 12.0})
 		"sopro":
 			var reach := _n(id, "radius")
@@ -1171,8 +1261,12 @@ func _release_new(id: String, aim: Vector3, origin: Vector3, forward: Vector3) -
 		"trovoada":
 			var spot := _spot(aim, 10.0)
 			main.fx.blast(spot, _n(id, "radius"), Color(0.3, 0.32, 0.45))
+			var cloud := _prop_key("nuvem")
+			var wide: float = clampf(_n(id, "radius") * 2.0 * Iso.PPM / 102.0, 0.8, 1.6)
+			main.fx.prop(cloud, spot, "nuvem", {"frames": _frames("nuvem"), "fps": 6.0, "lift": CLOUD_HIGH * Iso.PPY, "scale": Vector2(wide, wide),
+					"shadow_w": int(_n(id, "radius") * 2.0 * Iso.PPM)})
 			_zones.append({"at": spot, "radius": _n(id, "radius"), "left": _n(id, "time"), "tick": 0.0, "power": _n(id, "power"), "kind": "storm",
-					"follow": hero.power("trovoada_segue") > 0.0})
+					"follow": hero.power("trovoada_segue") > 0.0, "props": [cloud]})
 
 
 ## Golpe pelas Costas: aparece atras do alvo e crava a adaga (sempre critico). false = nao havia alvo.
@@ -1345,7 +1439,11 @@ func _tick_new(zone: Dictionary) -> bool:
 					continue
 				var to: Vector3 = target - from
 				to.y = 0.0
-				main.fx.smoke_puff(from)
+				var shade: String = zone.props[zone.spots.find(offset)]
+				main.fx.prop_flip(shade, Iso.to_screen(target).x < Iso.to_screen(from).x)
+				if _frames("clone") >= 8:
+					main.fx.prop_art(shade, "clone", 4, 4, 12.0)
+					_later(0.33, func(): main.fx.prop_art(shade, "clone", 4, 0, 6.0))
 				shoot(from + Vector3.UP * 1.1, to.normalized(), {"power": zone.power, "dagger": true, "color": SHADOW, "speed": 18.0, "range": 8.0, "pierce": true})
 			return true
 		"turret":
@@ -1354,14 +1452,13 @@ func _tick_new(zone: Dictionary) -> bool:
 			var targets: Array = near.slice(0, 2).map(func(m): return m.pos)
 			if targets.is_empty() and main.region == "vila" and Iso.flat(main.DUMMY_POS, zone.at) < zone.radius:
 				targets = [main.DUMMY_POS]
+			if not targets.is_empty():
+				main.fx.prop_art(zone.props[0], "balestra_%d" % _dir8(zone.at, targets[0]))
+				main.fx.prop_kick(zone.props[0])
 			for target: Vector3 in targets:
 				var to: Vector3 = target - zone.at
 				to.y = 0.0
-				shoot(zone.at + Vector3.UP * 0.8 + to.normalized() * 0.4, to.normalized(), {"power": zone.power, "arrow": true, "color": ARROW, "speed": 24.0, "pierce": true, "range": zone.radius + 2.0})
-			if not targets.is_empty():
-				main.fx.prop_kick(zone.at)
-			if zone.left <= 0.5:
-				main.fx.trap_gone(zone.at)
+				shoot(zone.at + Vector3.UP * 0.9 + to.normalized() * 0.5, to.normalized(), {"power": zone.power, "arrow": true, "color": ARROW, "speed": 24.0, "pierce": true, "range": zone.radius + 2.0})
 			return true
 		"hawk":
 			var prey: Monster = zone.prey
@@ -1376,21 +1473,18 @@ func _tick_new(zone: Dictionary) -> bool:
 			var target: Vector3 = prey.pos if prey else (main.DUMMY_POS if main.region == "vila" and Iso.flat(main.DUMMY_POS, zone.at) < zone.radius else Vector3.INF)
 			if target == Vector3.INF:
 				return true
-			var dive := Orb.new()
-			dive.arrow = true
-			dive.color = Color(0.55, 0.38, 0.22)
-			dive.trail = Color(0.9, 0.8, 0.6)
-			dive.from = target + Vector3(randf_range(-2.0, 2.0), 5.0, randf_range(-2.0, 2.0))
-			dive.to = target + Vector3.UP * 0.9
-			dive.duration = 0.18
+			# O falcao mergulha de onde esta ate o alvo; o golpe entra quando ele chega.
 			var amount: int = main._skill_damage(zone.power)
-			dive.arrived.connect(func():
+			zone.dive = HAWK_DIVE
+			zone.dive_from = zone.bird
+			zone.dive_to = target
+			main.fx.prop_art(zone.props[0], "falcao", 4, 4, 4.0 / HAWK_DIVE)
+			_later(HAWK_DIVE * 0.55, func():
 				main.fx.spark(target + Vector3.UP * 0.9)
 				if prey and is_instance_valid(prey) and not prey.dead:
 					main._hurt_monster(prey, amount)
 				elif prey == null:
 					main._hurt_dummy(amount, 0.2, 0.0))
-			main.world.stage.add_child(dive)
 			return true
 		"stars":
 			var fall: Vector3 = main.world.free_spot(zone.at + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)).limit_length(1.0) * float(zone.radius))
@@ -1417,10 +1511,10 @@ func _tick_new(zone: Dictionary) -> bool:
 				if main.region == "vila" and Iso.flat(main.DUMMY_POS, zone.at) <= zone.radius:
 					dry = main.DUMMY_POS
 					main._hurt_dummy(main._skill_damage(zone.power, true), 0.2, 0.0)
-				main.fx.lightning(dry + Vector3.UP * 7.0, dry + Vector3.UP * 0.2)
+				main.fx.lightning(_cloud_base(zone), dry + Vector3.UP * 0.2)
 				return true
 			for monster in [near.pick_random(), near.pick_random()]:
-				main.fx.lightning(monster.pos + Vector3(0.6, 7.0, -0.4), monster.pos + Vector3.UP * 0.9)
+				main.fx.lightning(_cloud_base(zone), monster.pos + Vector3.UP * 0.9)
 				main._hurt_monster(monster, main._skill_damage(zone.power, true))
 				monster.stun(0.15)
 			return true
