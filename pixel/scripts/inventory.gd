@@ -1891,6 +1891,17 @@ static func thousands(value: int) -> String:
 	return ("-" if value < 0 else "") + digits
 
 
+## Numero abreviado: 950, 7k, 7,5k, 120k, 1M, 2,3M, 1B. Uma casa depois da virgula so abaixo de 100.
+static func short(value: float) -> String:
+	var units := [[1e9, "B"], [1e6, "M"], [1e3, "k"]]
+	for unit: Array in units:
+		if absf(value) >= unit[0] * 0.9995:      # 999.999 vira 1M, nao 1000k
+			var shown: float = value / unit[0]
+			var text: String = str(roundi(shown)) if absf(shown) >= 100.0 else String.num(snappedf(shown, 0.1), 1)
+			return text.trim_suffix(".0").replace(".", ",") + unit[1]
+	return str(roundi(value))
+
+
 ## Ouro em letra pequena embaixo das luvas.
 func _draw_gold(font: Font, origin: Vector2) -> void:
 	var gloves: Rect2 = SLOTS.luvas

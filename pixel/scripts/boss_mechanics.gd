@@ -50,10 +50,16 @@ const BOSSES := {
 	"catedral": {"moves": ["foice", "teia", "aureola", "giro", "metades", "raios", "grade"],
 		"final": {"name": "Juízo Final", "at": [0.75, 0.5, 0.25], "safe": 1.6, "warn": 4.2, "dash": true}},
 	# ---------------------------------------------------------------- Chefe Mundial
-	"mundial": {"moves": ["metades", "meteoros", "correntes", "giro", "nova", "chuva", "investida"],
-		"final": {"name": "Fome do Devorador", "at": [0.66, 0.33], "safe": 2.6, "warn": 5.0}},
+	# soco = abre uma cratera e logo bate as duas maos na arena toda (so a cratera salva);
+	# fissuras = o chao abre em lava: quem estiver na fenda morre na hora.
+	"mundial": {"moves": ["soco", "fissuras", "metades", "meteoros", "bote", "fissuras", "correntes", "soco", "nova",
+			"chuva", "fissuras", "investida", "grade"],
+		"final": {"name": "Fome do Devorador", "at": [0.75, 0.5, 0.25], "safe": 2.4, "warn": 4.2}},
 }
-const WORLD_HARD := 0.6      # o quanto o Chefe Mundial aperta (0 = o primeiro chefe, 1 = o ultimo)
+const WORLD_HARD := 1.0      # o quanto o Chefe Mundial aperta (0 = o primeiro chefe, 1 = o ultimo)
+const WORLD_MIGHT := 2.0     # e o quanto os golpes dele doem a mais que os do ultimo chefe
+const LAVA := Color(1.0, 0.42, 0.08)
+const KILL := 25.0           # golpe que mata na hora: vezes a vida (e o escudo) do heroi
 
 var bestiary: Bestiary
 var player: Player
@@ -62,12 +68,15 @@ var world: World
 var fx: SkillFx
 var on_strike := Callable()   # (dano bruto, elemento, nome do chefe, pega ate quem esta no ar)
 var on_call := Callable()     # (texto) aviso grande na tela
+var scenery: Object           # WorldBoss: guarda as crateras da arena do Chefe Mundial
+var on_quake := Callable()    # (segundos, forca em pixels) a tela treme
 
 var _clock := {}              # chefe -> segundos ate o proximo ataque
 var _count := {}              # chefe -> ataques ja feitos
 var _stage := {}              # chefe -> quantos golpes finais ja sairam
 var _channel := {}            # chefe -> segundos que o golpe final ainda dura
 var _hard := 0.0              # dificuldade do chefe que esta atacando (0 a 1)
+var _might := 1.0             # o quanto os golpes dele doem a mais (so o Chefe Mundial passa de 1)
 var _aura_wait := 0.0
 var _storm := {}              # elite tempestuoso -> segundos ate o proximo raio
 
@@ -83,7 +92,9 @@ func advance(delta: float) -> void:
 	for monster in bestiary.monsters:
 		if not is_instance_valid(monster) or monster.dead or not monster.info.get("boss", false):
 			continue
-		if _channel.get(monster, 0.0) > 0.0 or Iso.flat(monster.pos, player.pos) > AGGRO or not _in_arena(monster):
+		# O Chefe Mundial enxerga o dobro: a arena dele e grande.
+		var aggro := AGGRO * (2.0 if monster.info.get("world", false) else 1.0)
+		if _channel.get(monster, 0.0) > 0.0 or Iso.flat(monster.pos, player.pos) > aggro or not _in_arena(monster):
 			continue
 		var wait: float = _clock.get(monster, 1.8) - delta
 		if wait > 0.0:
@@ -91,6 +102,7 @@ func advance(delta: float) -> void:
 			continue
 		var id := _id(monster)
 		_hard = _difficulty(id)
+		_might = WORLD_MIGHT if id == "mundial" else 1.0
 		var moves: Array = BOSSES.get(id, BOSSES.cripta).moves
 		var n: int = _count.get(monster, 0)
 		_count[monster] = n + 1
@@ -287,6 +299,8 @@ func _do(move: String, m: Monster, angry: bool) -> float:
 				var land := func():
 					who.rush(_reach(who, at), 0.12)
 					_boom("terra", at, 2.4)
+					if who.info.get("world", false) and on_quake.is_valid():
+						on_quake.call(0.45, 5.0)
 				_warn(who, _circle(at, 2.4), t, _raw(0.9), "", land)
 			for i in count:
 				_later(ref, (t + 0.15) * i, jump)
@@ -401,7 +415,175 @@ func _do(move: String, m: Monster, angry: bool) -> float:
 				_beams(who, origin, arms, start, speed, spin, _raw(0.6))
 			_later(ref, t, turn)
 			return t + spin
+		"soco":
+			return _punch(m, angry)
+		"fissuras":
+			return _fissures(m, angry)
 	return 0.0
+
+
+# ------------------------------------------------------------- Chefe Mundial
+
+## Soco que arrebenta um pedaco da arena; logo depois as duas maos batem no chao
+## e so quem estiver dentro da cratera escapa.
+func _punch(m: Monster, angry: bool) -> float:
+	var ref: WeakRef = weakref(m)
+	var center := _center(m)
+	var crater := 3.4
+	var at := _reach(m, player.pos)
+	var t := _t(1.5)
+	# Ele avanca ate a beira do ponto antes de socar.
+	var side := _toward(at, m.pos)
+	m.rush(_reach(m, at + side * (crater + 1.6)), 0.55)
+	m.cast(t, at)
+	var smash := func():
+		_boom("terra", at, crater)
+		fx.hush(true)
+		fx.slam(at, crater + 1.0)
+		fx.column(at, LAVA, 1.4)
+		fx.hush(false)
+		if scenery != null:
+			scenery.crater(at, crater)
+		if on_quake.is_valid():
+			on_quake.call(0.55, 6.0)              # o soco: um tranco seco
+	_warn(m, _circle(at, crater), t, _raw(1.2), "fisico", smash)
+	var warn := _t(2.8) * (0.85 if angry else 1.0)
+	var both := func(who: Monster):
+		if on_call.is_valid():
+			on_call.call("Vorgrath ergue as duas mãos! Entre na cratera!")
+		who.cast(warn, center)
+		_haven(at, crater - 0.4, warn)
+		if on_quake.is_valid():
+			on_quake.call(warn, 1.5)              # o chao vibra enquanto ele ergue as maos
+		var land := func():
+			if on_quake.is_valid():
+				on_quake.call(1.1, 11.0)          # as duas maos: o maior tremor da luta
+			fx.hush(true)
+			for i in 18:
+				var spot := center + _dir(TAU * i / 18.0) * (_radius() * (0.35 if i % 2 == 0 else 0.75))
+				if Iso.flat(spot, at) > crater + 1.0:
+					fx.slam(spot, 2.6)
+					fx.blast(spot, 2.4, LAVA)
+			fx.hush(false)
+		_warn(who, _all_but(center, at, crater - 0.4), warn, roundi((hero.max_life() + hero.max_es()) * 1.6), "fisico", land, true)
+	_later(ref, t + 0.25, both)
+	return t + 0.25 + warn + 0.3
+
+
+## O chao abre em fendas de lava que cruzam a arena; uma delas passa por quem esta perto.
+## A erupcao mata na hora (nem pulando), e a lava fica um tempo matando quem pisar.
+func _fissures(m: Monster, angry: bool) -> float:
+	var count := 5 if angry else 3
+	var t := _t(2.1)
+	var center := _center(m)
+	var reach := _radius()
+	m.cast(t, center)
+	fx.hush(true)
+	fx.rune_circle(m.pos, 3.0, LAVA, t)
+	fx.hush(false)
+	if on_call.is_valid():
+		on_call.call("O chão está se abrindo! Saia das fendas!")
+	var turn := randf() * TAU
+	for k in count:
+		# A primeira passa pelo heroi; as outras cortam a arena em outras direcoes.
+		var dir := _dir(turn + PI * k / count + randf_range(-0.2, 0.2))
+		var through := player.pos if k == 0 else center + _dir(randf() * TAU) * randf_range(0.0, reach * 0.5)
+		var crack := _crack_points(center, through, dir, reach)
+		# A arte (ChatGPT) racha durante o aviso; o estouro vem junto com o dano.
+		var art := LavaFissure.new()
+		art.points = crack
+		art.width = 1.7
+		art.warn = t
+		art.lasts = 7.0
+		art.position = Iso.to_screen(crack[0])
+		_warn(m, _crack_shape(crack, 1.7), t, _kill(), "fogo", _erupt.bind(crack, 1.7, art), true)
+		world.add_child(art)              # depois do aviso: a fenda desenhada fica por cima da faixa vermelha
+		for i in 4:
+			_later(weakref(m), t * (0.15 + 0.22 * i), func(_who): _crack_dust(crack))
+	if on_quake.is_valid():
+		on_quake.call(t, 2.5)
+	return t + 0.4
+
+
+## Poeira subindo de pontos da fenda enquanto ela racha.
+func _crack_dust(points: PackedVector3Array) -> void:
+	fx.hush(true)
+	for i in 3:
+		fx.dust(points[randi() % points.size()], 10)
+	fx.hush(false)
+
+
+## Pontos de uma fenda em zigue-zague, de parede a parede, passando por `through`.
+func _crack_points(center: Vector3, through: Vector3, dir: Vector3, reach: float) -> PackedVector3Array:
+	var side := Vector3(-dir.z, 0, dir.x)
+	var offset := through - center
+	offset.y = 0.0
+	var b := offset.dot(dir)
+	var root := sqrt(maxf(b * b - offset.length_squared() + reach * reach, 0.0))
+	var start := through + dir * (-b - root)
+	var length := root * 2.0
+	var points := PackedVector3Array()
+	var steps := maxi(int(length / 4.2), 2)
+	for i in steps + 1:
+		var wobble := 0.0 if i == 0 or i == steps else randf_range(-0.6, 0.6)
+		points.append(start + dir * (length * i / steps) + side * wobble)
+	return points
+
+
+func _crack_shape(points: PackedVector3Array, width: float) -> Dictionary:
+	var at: Vector3 = points[0]
+	var quads := func(t: float):
+		var list := []
+		var last := int(ceilf((points.size() - 1) * t))
+		for i in last:
+			var a: Vector3 = points[i] - at
+			var b: Vector3 = points[i + 1] - at
+			var along := (b - a).normalized()
+			var side := Vector3(-along.z, 0, along.x) * width * 0.5
+			list.append(PackedVector2Array([Iso.to_screen(a + side), Iso.to_screen(b + side), Iso.to_screen(b - side), Iso.to_screen(a - side)]))
+		return list
+	var edge := PackedVector2Array()
+	for p in points:
+		edge.append(Iso.to_screen(p - at))
+	# So uma faixa vermelha fraca por baixo da arte: o desenho da fenda rachando ja e o aviso.
+	return {"at": at, "fill": func(_t: float): return quads.call(1.0) if _t >= 1.0 else [], "edges": [],
+		"hit": func(p: Vector3): return _off_crack(points, p) <= width * 0.5}
+
+
+## Distancia de um ponto ate a fenda.
+func _off_crack(points: PackedVector3Array, p: Vector3) -> float:
+	var best := INF
+	var flat := Vector2(p.x, p.z)
+	for i in points.size() - 1:
+		var a := Vector2(points[i].x, points[i].z)
+		var b := Vector2(points[i + 1].x, points[i + 1].z)
+		best = minf(best, flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, a, b)))
+	return best
+
+
+## A fenda estoura em jorros de lava e fica aberta um tempo, matando quem pisar nela.
+func _erupt(points: PackedVector3Array, width: float, art: LavaFissure) -> void:
+	if is_instance_valid(art):
+		art.erupt(world)
+	fx.hush(true)
+	for i in range(0, points.size(), 3):
+		fx.dust(points[i], 14)
+	fx.hush(false)
+	if on_quake.is_valid():
+		on_quake.call(0.7, 7.0)
+	var node := Node.new()
+	world.add_child(node)
+	var lasts: float = art.lasts if is_instance_valid(art) else 7.0
+	var next := [0.0]
+	var burn := func(passed: float):
+		if passed < next[0] or passed > lasts - 0.6:
+			return
+		next[0] = passed + 0.25
+		if player.state != Player.State.DEAD and not player.airborne() and _off_crack(points, player.pos) <= width * 0.45 and on_strike.is_valid():
+			on_strike.call(_kill(), "fogo", "Fissura de lava", false)
+	var tween := node.create_tween()
+	tween.tween_method(burn, 0.0, lasts, lasts)
+	tween.tween_callback(node.queue_free)
 
 
 # ------------------------------------------------------------ golpe da arena toda
@@ -430,6 +612,7 @@ func _watch_final(m: Monster, delta: float) -> void:
 		return
 	_stage[m] = stage + 1
 	_hard = _difficulty(id)
+	_might = WORLD_MIGHT if id == "mundial" else 1.0
 	m.floor_life = m.life           # nada o machuca enquanto o golpe nao sai
 	# O ultimo do Azrael sao dois seguidos, cada um num canto.
 	var waves := 2 if final.get("dash", false) and stage == marks.size() - 1 else 1
@@ -809,7 +992,12 @@ func _t(seconds: float) -> float:
 
 
 func _raw(factor: float) -> int:
-	return roundi((hero.max_life() + hero.max_es()) * lerpf(SHARE.x, SHARE.y, _hard) * factor)
+	return roundi((hero.max_life() + hero.max_es()) * lerpf(SHARE.x, SHARE.y, _hard) * factor * _might)
+
+
+## O que mata na hora, com qualquer defesa.
+func _kill() -> int:
+	return roundi((hero.max_life() + hero.max_es()) * KILL)
 
 
 func _dir(angle: float) -> Vector3:

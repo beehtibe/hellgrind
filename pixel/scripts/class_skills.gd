@@ -185,7 +185,7 @@ func _release(id: String, aim: Vector3) -> void:
 		"cura":
 			var amount := roundi(hero.max_life() * _n(id, "heal"))
 			hero.life = minf(hero.life + amount, hero.max_life())
-			main._damage_text("+%d" % amount, player.pos + Vector3.UP * 1.9, Color(0.5, 1.0, 0.55))
+			main._damage_text("+" + Inventory.short(amount), player.pos + Vector3.UP * 1.9, Color(0.5, 1.0, 0.55))
 			main.fx.buff("cura", 1.2)
 		"martelo_divino":
 			var strikes := _around(_spot(aim, 10.0), _extra(id), _n(id, "radius") * 1.3)

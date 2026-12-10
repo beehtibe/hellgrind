@@ -62,6 +62,9 @@ func setup(owner: Node, window: DebugMenu) -> void:
 		b.call("10 Orbes do Destino", _fate_orbs),
 		b.call("10 Orbes do Selo", _seal_orbs),
 		b.call("10 Orbes da Criação", _add_orbs),
+		b.call("10 Essências de Ascensão", _essences),
+		b.call("Ascender todas as ativas", _ascend_all),
+		b.call("Desfazer ascensões", _unascend),
 		b.call("Gema perfeita",func(): main.drop_near_player(Items.make_gem(Items.gem_ids().pick_random(), 2)); menu.say("Gema perfeita no chão")),
 		b.call("Gema divina", func(): main.drop_near_player(Items.make_gem(Items.gem_ids().pick_random(), 3)); menu.say("Gema divina no chão")),
 		b.call("9 rubis lascados na aba", func(): for i in 9: main.inventory.store_stone(Items.make_gem("rubi", 0)); menu.say("Aba de pedras: +9 rubis lascados")),
@@ -299,6 +302,38 @@ func _seal_orbs() -> void:
 		return
 	main.drop_near_player(Items.make_seal_orb(10))
 	menu.say("Orbes do Selo no chão")
+
+
+## O orbe da ascensao (o Mestre Aldo pede para ascender uma habilidade).
+func _essences() -> void:
+	if not Items.essence_ready():
+		menu.say("Falta o desenho da Essência de Ascensão")
+		return
+	main.drop_near_player(Items.make_essence(10))
+	menu.say("Essências de Ascensão no chão")
+
+
+## Ascende todas as habilidades ativas ja aprendidas, sem gastar nada.
+func _ascend_all() -> void:
+	var count := 0
+	for tree in Skills.CLASSES[main.hero.class_id]:
+		for id: String in tree.skills:
+			if Ascension.can_ascend(id) and main.hero.level_of(id) > 0 and not main.hero.ascended.has(id):
+				main.hero.ascend(id)
+				count += 1
+	main.hero.asc_quest = ""
+	main._save_game()
+	menu.say("%d habilidade(s) ascendida(s). Aprenda as ativas antes para ascender mais." % count if count > 0 \
+			else "Nenhuma ativa aprendida para ascender")
+
+
+func _unascend() -> void:
+	main.hero.ascended.clear()
+	main.hero.asc_quest = ""
+	main.hero._asc_dirty = true
+	main.class_skills.stop_cyclone()
+	main._save_game()
+	menu.say("Ascensões desfeitas")
 
 
 func _add_orbs() -> void:

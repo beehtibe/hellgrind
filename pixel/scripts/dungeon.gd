@@ -71,7 +71,7 @@ const HUGE := ["colosso", "golem", "automato", "carniceiro"]
 ## Arena do Chefe Mundial: um caminho curto da chegada ate um circulo grande.
 const WORLD_START := Vector2(9.0, 42.0)
 const WORLD_ROAD := 16.0
-const WORLD_ARENA := 15.5
+const WORLD_ARENA := 31.0      # o dobro da primeira: cabem 10 ou mais herois
 
 static var current := {}                  # o lugar montado, para o nome e o nivel de cada ponto
 
@@ -133,7 +133,7 @@ func _init(from_seed: int, place := "cemiterio") -> void:
 	theme = spec.theme
 	length = SIZE.x * (0.72 if interior else 1.0)
 	if world_boss:
-		length = WORLD_START.x + WORLD_ROAD + WORLD_ARENA + 8.0
+		length = WORLD_START.x + WORLD_ROAD + WORLD_ARENA * 2.0 + 4.0
 		arena_radius = WORLD_ARENA - 2.5
 	seed_value = from_seed
 	_rng.seed = from_seed
@@ -228,10 +228,10 @@ func _arena_features() -> void:
 	circles.append([Vector2(chest.x, chest.z), 0.6])
 	_keep += [arena, chest, chest + Vector3(-1.2, 0, 0)]
 	# Colunas de pe em volta da arena, com fogo verde.
-	for i in 10:
-		var way := Vector2.RIGHT.rotated(TAU * (i + 0.5) / 10.0)
+	for i in 20:
+		var way := Vector2.RIGHT.rotated(TAU * (i + 0.5) / 20.0)
 		var p: Vector2 = _road[-1] + way * (WORLD_ARENA - 1.6)
-		if absf(way.angle_to(Vector2.LEFT)) < 0.45:
+		if absf(way.angle_to(Vector2.LEFT)) < 0.25:
 			continue                    # a boca do corredor fica livre
 		_put("coluna", p, true, i % 3)
 		if i % 2 == 0:
@@ -467,7 +467,7 @@ func _furnish() -> void:
 		_lamp("braseiro", finish + offset, theme.get("flame", Color("7dffa0")), 5.0, true)
 	if world_boss:
 		# A arena fica limpa para a luta: so runas e ossos no chao (da para pisar).
-		for attempt in 260:
+		for attempt in 900:
 			var p: Vector2 = _road[-1] + Vector2.RIGHT.rotated(_rng.randf() * TAU) * _rng.randf_range(2.0, WORLD_ARENA - 1.0)
 			if _floor_local(p.x, p.y):
 				_put("runas" if attempt % 3 else "ossada", p, false)

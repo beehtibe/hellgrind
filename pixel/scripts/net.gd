@@ -107,6 +107,7 @@ var _boss_damage := {}          # nome -> dano no chefe desta vez
 var _boss_hour := -1            # a hora cheia que ja abriu
 var _boss_dirty := false
 var _boss_tick := 0.0
+var _bots: Bots                 # jogadores de mentira (so no servidor)
 
 
 func _ready() -> void:
@@ -145,6 +146,8 @@ func start_server(port := PORT) -> String:
 	is_server = true
 	status = "on"
 	_load_stalls()
+	_bots = Bots.new()
+	add_child(_bots)
 	return ""
 
 
@@ -390,7 +393,8 @@ func _s_hello(version: int, player_name: String, class_id: String, level: int, l
 		clean = "Herói"
 	var wanted := clean
 	var number := 2
-	while _players.values().any(func(p): return p.name == wanted):
+	var bot_names: Array = _bots.names() if _bots != null else []
+	while _players.values().any(func(p): return p.name == wanted) or wanted in bot_names:
 		wanted = "%s %d" % [clean, number]
 		number += 1
 	if _players.has(id):
@@ -485,6 +489,8 @@ func _s_enter(where: String, seed_value: int, dead: Array, fresh: bool, difficul
 		for stall: Dictionary in _stalls.values():
 			if stall.owner == 0 and not stall.closed:
 				_c_peer_here.rpc_id(id, stall.seller, _doll(stall))
+	if _bots != null:
+		_bots.greet(id, key)
 	_send_roster()
 
 
@@ -558,6 +564,8 @@ func _flush_roster() -> void:
 	for id: int in _players:
 		var p: Dictionary = _players[id]
 		list[id] = {"name": p.name, "class": p["class"], "level": p.level, "area": p.area, "party": p.party}
+	if _bots != null:
+		_bots.roster(list)
 	for id: int in _players:
 		_c_roster.rpc_id(id, list)
 
@@ -1042,6 +1050,10 @@ func _s_world(to: int, kind: String, data: Array) -> void:
 	if id == 0 or not _places.has(_players[id].key):
 		return
 	var place: Dictionary = _places[_players[id].key]
+	if to < 0 and _bots != null and _bots.has(to):
+		if kind == "hurt":
+			_bots.struck(to)          # um bicho de quem simula o lugar acertou um bot
+		return
 	# Quem caiu fica anotado, para quem chegar depois nao ver o bicho de novo.
 	if kind == "dead" and place.host == id and not place.record.is_empty() and data.size() >= 1:
 		place.record.dead[data[0]] = true
@@ -1055,6 +1067,9 @@ func _s_world_fast(kind: String, data: Array) -> void:
 	var id := _known()
 	if id == 0:
 		return
+	if kind == "mobs" and _bots != null and _players[id].key == "mundo" and _places.mundo.host == id and data.size() == 1 \
+			and data[0] is PackedFloat32Array:
+		_bots.read_mobs(data[0])      # os bots sabem onde o Chefe Mundial esta e quanta vida tem
 	for other: int in _others(id):
 		_c_world_fast.rpc_id(other, id, kind, data)
 
@@ -1297,7 +1312,7 @@ func _boss_card() -> Dictionary:
 	for who: String in _boss_damage:
 		ranking.append([who, _boss_damage[who]])
 	ranking.sort_custom(func(a, b): return a[1] > b[1])
-	var inside: int = _places.get("mundo", {}).get("members", []).size()
+	var inside: int = _places.get("mundo", {}).get("members", []).size() + (_bots.count("mundo") if _bots != null else 0)
 	return {"id": _boss.id, "state": _boss.state, "level": _boss.level, "left": maxf(_boss.ends - Time.get_unix_time_from_system(), 0.0),
 			"ranking": ranking.slice(0, BOSS_RANKING), "inside": inside}
 

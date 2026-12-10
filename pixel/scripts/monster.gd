@@ -45,7 +45,7 @@ const KINDS := {
 	"gargula": {"name": "Gárgula da Tormenta", "life": 58, "damage": Vector2i(7, 11), "element": "raio", "speed": 2.3, "range": 1.25, "pause": 1.8, "windup": 0.5, "radius": 0.48, "height": 2.0, "stride": 1.7, "xp": 16},
 	"anjo": {"name": "Anjo Caído", "life": 82, "damage": Vector2i(8, 13), "element": "raio", "speed": 1.6, "range": 1.7, "pause": 2.1, "windup": 0.6, "radius": 0.46, "height": 2.4, "stride": 1.5, "xp": 23},
 	# --- o Chefe Mundial (ferramentas/mundial.py). world = conta o dano de cada jogador para o placar
-	"vorgrath": {"name": "Vorgrath, o Devorador", "life": 5200, "damage": Vector2i(16, 24), "element": "maldito", "speed": 1.35, "range": 2.9, "pause": 2.4, "windup": 0.8, "radius": 1.25, "height": 6.2, "stride": 2.9, "xp": 900, "heavy": true, "boss": true, "giant": true, "world": true},
+	"vorgrath": {"name": "Vorgrath, o Devorador", "life": 10400, "damage": Vector2i(32, 48), "element": "maldito", "speed": 2.1, "range": 2.9, "pause": 1.6, "windup": 0.75, "radius": 1.25, "height": 6.2, "stride": 2.3, "xp": 900, "heavy": true, "boss": true, "giant": true, "world": true, "leash": 40.0, "sight": 13.0},
 	"serafim": {"name": "Serafim Caído", "life": 600, "damage": Vector2i(13, 20), "element": "fogo", "speed": 1.6, "range": 2.1, "pause": 2.2, "windup": 0.7, "radius": 0.72, "height": 3.4, "stride": 1.9, "xp": 220, "heavy": true, "boss": true, "giant": true},
 }
 ## Poderes de elite (o campeao de cada horda): quantos, depende da dificuldade (Progress.DIFFICULTIES).
@@ -289,7 +289,17 @@ func _add_aura(color: Color) -> void:
 ## Escudo de elite de pe agora? Na marionete vale o que o dono avisou.
 static var relayed := false
 ## Dano que o heroi deste computador fez no Chefe Mundial desde o ultimo aviso (WorldBoss manda ao servidor).
-static var world_damage := 0       # aplicando o golpe de um companheiro, que ja foi conferido la
+static var world_damage := 0
+## "Dano em chefes" do equipamento do heroi deste computador (0.3 = +30%).
+static var boss_bonus := 0.0
+## Reducao de dano do Chefe Mundial: menor com poucos herois na arena, maior com a arena cheia.
+const WORLD_GUARD := Vector2(0.45, 0.8)   # [sozinho, com WORLD_FULL ou mais]
+const WORLD_FULL := 10
+
+
+## O quanto o Chefe Mundial ignora do dano, com `players` herois na arena.
+static func world_guard(players: int) -> float:
+	return lerpf(WORLD_GUARD.x, WORLD_GUARD.y, clampf((players - 1) / float(WORLD_FULL - 1), 0.0, 1.0))       # aplicando o golpe de um companheiro, que ja foi conferido la
 
 
 ## O chefe nao leva nada de quem esta do lado de fora da barreira dele.
@@ -333,7 +343,10 @@ func _show(anim: String, index: int) -> void:
 func hurt(amount: int, from: Vector3) -> void:
 	if dead or warded():
 		return
+	if not relayed and info.get("boss", false) and boss_bonus > 0.0:
+		amount = roundi(amount * (1.0 + boss_bonus))
 	if not relayed and info.get("world", false):
+		amount = maxi(roundi(amount * (1.0 - world_guard(crowd))), 1)
 		world_damage += amount          # o placar do Chefe Mundial: so os golpes deste computador
 	if puppet:
 		_flash = 0.12
@@ -615,27 +628,31 @@ func _process(delta: float) -> void:
 	var huntable: bool = quarry.state != Player.State.DEAD and quarry.pos.x >= Dungeon.SPLIT
 	var from_home := pos.distance_to(home)
 	# Quem avista o heroi chama a horda inteira.
-	if huntable and distance < SIGHT and _angry <= 0.0:
+	var sight: float = info.get("sight", SIGHT)
+	if huntable and distance < sight and _angry <= 0.0:
 		for mate in horde:
 			if is_instance_valid(mate) and not mate.dead:
 				mate.rouse()
 		rouse()
-	elif huntable and distance < SIGHT:
+	elif huntable and distance < sight:
 		_angry = maxf(_angry, 1.0)
 	# Folga na coleira e no alcance: na divisa o bicho ficava indo e voltando a cada quadro.
-	if from_home > LEASH and distance > info.range:
+	var leash: float = info.get("leash", LEASH)
+	if from_home > leash and distance > info.range:
 		_returning = true
-	elif from_home < LEASH - 3.0 or distance < info.range:
+	elif from_home < leash - 3.0 or distance < info.range:
 		_returning = false
 	if distance <= info.range:
 		_engaged = true
 	elif distance > info.range + 0.3:
 		_engaged = false
-	var hunting: bool = huntable and (distance < SIGHT or _angry > 0.0) and not _returning
+	var hunting: bool = huntable and (distance < sight or _angry > 0.0) and not _returning
 
 	if _rush_left > 0.0:
 		_rush_left -= delta
-		pos = _rush_from.lerp(_rush_to, 1.0 - maxf(_rush_left, 0.0) / _rush_total)
+		# Arranca e freia (sem deslizar duro), com as pernas acompanhando.
+		pos = _rush_from.lerp(_rush_to, smoothstep(0.0, 1.0, 1.0 - maxf(_rush_left, 0.0) / _rush_total))
+		_pace = minf(Iso.flat(_rush_from, _rush_to) / _rush_total, info.speed * 3.0)
 		_sprite.self_modulate *= Color(1.5, 1.15, 1.0)
 		_look(_rush_to - _rush_from)
 	elif _cast > 0.0:

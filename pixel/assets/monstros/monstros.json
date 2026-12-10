@@ -1179,36 +1179,36 @@
  },
  "vorgrath": {
   "celula": [
-   416,
-   352
+   352,
+   296
   ],
   "ancora": [
-   208,
-   262
+   176,
+   206
   ],
   "colunas": 16,
-  "golpe": 4,
+  "golpe": 6,
   "anims": {
    "idle": {
     "inicio": 0,
-    "quadros": 4,
+    "quadros": 6,
     "direcoes": 8,
-    "fps": 5
+    "fps": 7
    },
    "walk": {
-    "inicio": 32,
-    "quadros": 8,
+    "inicio": 48,
+    "quadros": 12,
     "direcoes": 8,
-    "fps": 10
+    "fps": 14
    },
    "attack": {
-    "inicio": 96,
-    "quadros": 8,
+    "inicio": 144,
+    "quadros": 12,
     "direcoes": 8,
-    "fps": 12
+    "fps": 16
    },
    "death": {
-    "inicio": 160,
+    "inicio": 240,
     "quadros": 8,
     "direcoes": 8,
     "fps": 11

@@ -9,6 +9,12 @@ signal changed                        # a peca ou os materiais mudaram: hora de 
 const PANEL := Vector2(600, 900)
 const STRIKES := [0.16, 0.46, 0.76]    # instantes das tres marteladas
 const WORK_TIME := 0.9
+const SWING := 0.15                    # o martelo leva isto descendo ate a batida
+const HAMMER_SIZE := 1.7               # escala dos quadros do martelo
+const HAMMER_HIT := Vector2(65, 100)   # onde a cabeca bate, no quadro do martelo
+const IMPACT_TIME := 0.36
+const IMPACT_SIZE := 1.5
+const IMPACT_BIG := 2.4                # a ultima martelada
 const REVEAL := 0.13                   # cada afixo novo aparece este tanto depois do anterior
 const GOLD := Color(0.95, 0.78, 0.45)
 const FADED := Color(0.68, 0.6, 0.49)
@@ -52,6 +58,10 @@ var _revealing: Array = []            # afixos que estao sendo revelados
 var _sparks: Array = []               # {"at", "speed", "life", "color"}
 var _flash := 0.0
 var _anvil := Vector2.ZERO            # onde fica o desenho da peca escolhida
+## A animacao das marteladas (arte do ChatGPT: ferramentas/recortar_forja.py).
+var _hammer_frames: Array = []
+var _impact_frames: Array = []
+var _impacts: Array = []              # [segundos desde a batida, tamanho]
 
 
 func _ready() -> void:
@@ -64,6 +74,9 @@ func _ready() -> void:
 	_front.z_index = 8
 	_front.draw.connect(_draw_front)
 	add_child(_front)
+	for i in 6:
+		_hammer_frames.append(load("res://assets/ui/forja_anim/martelo_%d.png" % i))
+		_impact_frames.append(load("res://assets/ui/forja_anim/impacto_%d.png" % i))
 	visible = false
 
 
@@ -334,6 +347,7 @@ func _process(delta: float) -> void:
 			_struck += 1
 			var last := _struck == STRIKES.size()
 			_burst(_anvil + Vector2(0, 14), Color(1.0, 0.72, 0.25), 46 if last else 20)
+			_impacts.append([0.0, IMPACT_BIG if last else IMPACT_SIZE])
 			_flash = 1.0 if last else 0.45
 			_sound.pitch_scale = 1.15 if last else 0.75 + 0.1 * _struck
 			_sound.play()
@@ -342,6 +356,9 @@ func _process(delta: float) -> void:
 			var done := _done
 			_done = Callable()
 			done.call()
+	for impact in _impacts:
+		impact[0] += delta
+	_impacts = _impacts.filter(func(impact): return impact[0] < IMPACT_TIME)
 	for spark in _sparks:
 		spark.life -= delta
 		spark.speed.y += 520.0 * delta
@@ -470,16 +487,23 @@ func _draw_card(font: Font, o: Vector2, mouse: Vector2) -> void:
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 260.0)
 		draw_rect(frame.grow(2), Color(1.0, 0.7, 0.2, 0.35 + 0.5 * pulse), false, 3.0)
 	draw_rect(frame, Color(item.color, 0.8), false, 1.5)
-	# O martelo sobe e desce em cada batida.
+	# O martelo desce em cada batida e a peca explode em faiscas.
+	var hit := _anvil + Vector2(0, 12)
 	if _work >= 0.0:
-		var next := 0
-		while next < STRIKES.size() - 1 and _work > STRIKES[next]:
-			next += 1
-		var lift := clampf(absf(STRIKES[next] - _work) / 0.15, 0.0, 1.0)
-		var hammer := _icon("forja_martelo")
-		draw_set_transform(_anvil + Vector2(42, -12 - 30 * lift), -0.2 - lift * 0.9, Vector2.ONE * 1.8)
-		draw_texture(hammer, -hammer.get_size() * Vector2(0.5, 0.7))
-		draw_set_transform(Vector2.ZERO)
+		var frame_index := 0
+		for at: float in STRIKES:
+			if _work >= at - SWING and _work < at:
+				frame_index = clampi(int((_work - at + SWING) / SWING * 4.0), 0, 3)
+			elif _work >= at and _work < at + 0.05:
+				frame_index = 4
+			elif _work >= at + 0.05 and _work < at + 0.13:
+				frame_index = 5
+		var hammer: Texture2D = _hammer_frames[frame_index]
+		draw_texture_rect(hammer, Rect2((hit - HAMMER_HIT * HAMMER_SIZE).round(), hammer.get_size() * HAMMER_SIZE), false)
+	for impact in _impacts:
+		var picture: Texture2D = _impact_frames[mini(int(impact[0] / IMPACT_TIME * 6.0), 5)]
+		var size: Vector2 = picture.get_size() * impact[1]
+		draw_texture_rect(picture, Rect2((hit - Vector2(size.x * 0.5, size.y * 0.8)).round(), size), false)
 	_center(font, o + Vector2(300, 322), Items.title(item), 18, item.color)
 	_center(font, o + Vector2(300, 341), "%s · %s%s" % [item.rarity, item.base, "  ·  obra-prima" if Forge.is_forged(item) else ""], 13,
 			GOLD if Forge.is_forged(item) else FADED)

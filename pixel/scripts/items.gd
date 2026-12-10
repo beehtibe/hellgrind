@@ -207,6 +207,8 @@ const ELEMENTS := {
 
 ## Texto de cada bonus, na ordem em que aparecem.
 const MOD_TEXT := {
+	"habilidades": "+%d em todas as habilidades aprendidas",
+	"dano_chefe": "Dano em chefes: +%d%%",
 	"dano": "Dano: +%d",
 	"dano_pct": "Dano: +%d%%",
 	"fis": "Dano físico: +%d",
@@ -535,7 +537,12 @@ const UNIQUES := [
 			{"estrelas_dano": 80, "estrelas_tempo": 40, "sopro_dano": 50}, "astrolabio", "olho"],
 	["Sinete do Inquisidor", "sinete", "dourada", {"mag": 25, "mag_pct": 40, "vida": 20}, "Lê a sentença antes do crime.",
 			{"lanca_extra": 1, "cruz_dano": 60, "sentenca_dano": 40}, "inquisidor", "catedral"],
+	# O premio do Chefe Mundial: serve a todas as classes (nada aqui muda uma habilidade so).
+	["Coração do Devorador", "amuleto", "sombria", {"habilidades": 2, "dano_pct": 45, "vida_pct": 20, "res_todas": 20,
+			"critico_dano": 40, "roubo": 4, "dano_chefe": 30}, "Ainda bate. Só não é mais dele.", {}, "devorador", "mundial"],
 ]
+## Chance de o Coracao do Devorador vir no bau pessoal do Chefe Mundial (o 1o do placar tem o dobro).
+const DEVOURER_CHANCE := 0.12
 
 
 ## Unicos novos ficam fora dos drops ate o icone (feito no ChatGPT) estar no jogo.
@@ -1492,6 +1499,8 @@ static func totals(equipped: Dictionary) -> Dictionary:
 		"regen_vida": mods.get("regen_vida", 0),
 		"regen_mana": mods.get("regen_mana", 0),
 		"mana_abate": mods.get("mana_abate", 0),
+		"habilidades": mods.get("habilidades", 0),
+		"dano_chefe": mods.get("dano_chefe", 0),
 	}
 
 

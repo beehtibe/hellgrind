@@ -345,8 +345,12 @@ func level_up() -> void:
 
 # ----------------------------------------------------------------- habilidades
 
+## Nivel da habilidade, com o bonus dos itens (+N em todas, so nas ja aprendidas).
 func level_of(id: String) -> int:
-	return levels.get(id, 0)
+	var own: int = levels.get(id, 0)
+	if own > 0 and inventory != null:
+		return own + int(inventory.totals().get("habilidades", 0))
+	return own
 
 
 ## Vazio se a habilidade esta liberada; senao, o motivo do bloqueio.
@@ -360,14 +364,14 @@ func lock_reason(id: String) -> String:
 
 
 func can_upgrade(id: String) -> bool:
-	return points > 0 and Skills.INFO[id].kind != "breve" and level_of(id) < Skills.MAX_LEVEL and lock_reason(id) == ""
+	return points > 0 and Skills.INFO[id].kind != "breve" and levels.get(id, 0) < Skills.MAX_LEVEL and lock_reason(id) == ""
 
 
 func upgrade(id: String) -> void:
 	if can_upgrade(id):
-		levels[id] = level_of(id) + 1
+		levels[id] = levels.get(id, 0) + 1
 		points -= 1
-		if level_of(id) == 1:
+		if levels[id] == 1:
 			_place_on_bar(id)
 
 
@@ -405,7 +409,7 @@ func learn_all() -> void:
 		level_up()
 	for tree in Skills.CLASSES[class_id]:
 		for id in tree.skills:
-			levels[id] = maxi(level_of(id), 1)
+			levels[id] = maxi(levels.get(id, 0), 1)
 			_place_on_bar(id)
 	life = max_life()
 	mana = max_mana()

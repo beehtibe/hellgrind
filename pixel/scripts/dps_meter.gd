@@ -65,9 +65,9 @@ func stopped(now: float) -> bool:
 
 
 func text(now: float) -> String:
-	var top := "DPS medindo..." if _dps < 0.0 else "DPS %d" % roundi(_dps)
+	var top := "DPS medindo..." if _dps < 0.0 else "DPS " + Inventory.short(_dps)
 	if stopped(now):
 		top += " (parado)"
 	if _blows == 0:
 		return top
-	return "%s\nmédio %d · maior %d · crítico %d%%" % [top, roundi(float(_blow_sum) / _blows), _best, roundi(100.0 * _crits / _blows)]
+	return "%s\nmédio %s · maior %s · crítico %d%%" % [top, Inventory.short(float(_blow_sum) / _blows), Inventory.short(_best), roundi(100.0 * _crits / _blows)]

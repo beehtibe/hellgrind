@@ -55,6 +55,7 @@ var _chest_circle: Array = []       # o obstaculo dele, tirado do caminho enquan
 var _chest_opening := false
 const BossArena := preload("res://scripts/boss_arena.gd")
 var boss_arena := BossArena.new()
+var _quakes: Array = []              # tremores da tela valendo agora: [segundos, forca em pixels]
 var world_boss := WorldBoss.new()    # o Chefe Mundial: portal na vila, aviso no topo, placar e bau
 var _tags: Array = []               # etiquetas flutuantes
 var _quest_ready := false
@@ -157,6 +158,8 @@ func _ready() -> void:
 	boss_mechanics.hero = hero
 	boss_mechanics.world = world
 	boss_mechanics.fx = fx
+	boss_mechanics.scenery = world_boss
+	boss_mechanics.on_quake = quake
 	boss_mechanics.on_strike = func(raw, element, who, pierce):
 		bestiary.last_attacker = who
 		_on_monster_attack(raw, element, false, pierce)
@@ -1391,6 +1394,11 @@ func _empty_boss_chest() -> void:
 			prizes.append(_prize("raro", level + 1))
 		if extra[1]:
 			unique_chance = 1.0
+		# O Coracao do Devorador: so dele, e raro.
+		var heart: Array = Items.uniques_of(Net.BOSS_AREA)
+		if not heart.is_empty() and randf() < Items.DEVOURER_CHANCE * (2.0 if world_boss.my_rank() == 1 else 1.0):
+			prizes.append(Items.make_unique(heart[0]))
+			hotbar.notify("O Coração do Devorador caiu para você!")
 	if randf() < unique_chance:
 		prizes.append(_prize("unico", level, source))
 	if randf() < Progress.CHEST_SET:
@@ -1695,7 +1703,7 @@ func _build_bestiary() -> void:
 	bestiary.monster_died.connect(boss_mechanics.fallen)
 	bestiary.boss_died.connect(_on_boss_died)
 	bestiary.monster_scorched.connect(func(monster, amount):
-		_damage_text(str(amount), monster.pos + Vector3.UP * monster.info.height * 0.8, Color(1.0, 0.55, 0.15)))
+		_damage_text(Inventory.short(amount), monster.pos + Vector3.UP * monster.info.height * 0.8, Color(1.0, 0.55, 0.15)))
 	layer.add_child(bestiary)
 	boss_mechanics.bestiary = bestiary
 
@@ -1794,6 +1802,7 @@ func _collect(drop: Dictionary) -> void:
 
 
 func _on_equipment_changed(slot: String) -> void:
+	Monster.boss_bonus = inventory.totals().get("dano_chefe", 0) / 100.0
 	player.body.set_class(hero.class_id)
 	if online != null:
 		online.send_look.call_deferred()
@@ -2395,7 +2404,7 @@ func _update_dummy_dots(delta: float) -> void:
 			dot.tique += 0.5
 			_meter.add(Time.get_ticks_msec() / 1000.0, dot.dano, false, false)
 			var color := Color(1.0, 0.55, 0.2) if id == "queima" else Color(0.6, 1.0, 0.35)
-			_damage_text(str(dot.dano), DUMMY_POS + Vector3(randf_range(-0.3, 0.3), 1.4, 0.0), color)
+			_damage_text(Inventory.short(dot.dano), DUMMY_POS + Vector3(randf_range(-0.3, 0.3), 1.4, 0.0), color)
 		if dot.falta <= 0.0:
 			_dummy_dots.erase(id)
 
@@ -2562,7 +2571,7 @@ func _on_monster_attack(raw: int, element: String, dodgeable := true, pierce := 
 		_damage_text("Esquivou", player.pos + Vector3.UP * 1.9, Color(0.75, 0.9, 1.0))
 		return
 	var color: Color = Items.ELEMENTS.get(element, {"color": Color(0.95, 0.3, 0.25)}).color
-	_damage_text("-%d" % taken, player.pos + Vector3.UP * 1.9, color)
+	_damage_text("-" + Inventory.short(taken), player.pos + Vector3.UP * 1.9, color)
 	_since_hit = 0.0
 	if hero.life <= 0.0:
 		bestiary.target = null
@@ -2623,6 +2632,8 @@ func _update_zone() -> void:
 func _update_daylight() -> void:
 	var outside := region == "campo"
 	_air.color = dungeon.theme.air if outside else Color(0.6, 0.62, 0.76)
+	if outside and dungeon.world_boss:
+		_air.color = _air.color.lerp(WorldBoss.RUIN_AIR, world_boss.ruin * 0.6)     # a arena em ruinas fica vermelha
 	_torch.energy = 0.85 if outside and dungeon.interior else 0.35
 	_torch.position = player.position + Vector2(6, -10)
 
@@ -2646,7 +2657,7 @@ func simulate_hit() -> void:
 	var element: String = ["fisico", "fogo", "raio", "gelo", "maldito"].pick_random()
 	var taken := hero.suffer(randi_range(22, 38), element)
 	var info: Dictionary = Items.ELEMENTS.get(element, {"name": "Físico", "color": Color(0.95, 0.95, 0.95)})
-	_damage_text("-%d %s" % [taken, info.name], player.pos + Vector3.UP * 1.9, info.color)
+	_damage_text("-%s %s" % [Inventory.short(taken), info.name], player.pos + Vector3.UP * 1.9, info.color)
 	if hero.life <= 0.0:
 		player.die_or_revive()
 		death_notice.show_death("Ataque de teste", element)
@@ -2691,9 +2702,9 @@ func _on_attack_landed() -> void:
 ## O numero de um golpe do heroi; o critico sai laranja e com exclamacao.
 func _hit_text(amount: int, critical: bool, at: Vector3) -> void:
 	if critical:
-		_damage_text("%d!" % amount, at, Color(1.0, 0.45, 0.15))
+		_damage_text(Inventory.short(amount) + "!", at, Color(1.0, 0.45, 0.15))
 	else:
-		_damage_text(str(amount), at)
+		_damage_text(Inventory.short(amount), at)
 
 
 var _spare_texts: Array = []         # numeros que ja sumiram, prontos para outro golpe
@@ -3193,6 +3204,12 @@ func _refresh_hud() -> void:
 	])
 
 
+## Terremoto: a tela treme por `seconds`, com `strength` pixels de folga (o mais forte que estiver valendo).
+## Cada tremor vale so pelo seu tempo: um tranco forte nao prolonga uma vibracao fraca.
+func quake(seconds: float, strength: float) -> void:
+	_quakes.append([seconds, strength])
+
+
 func _update_camera(weight: float) -> void:
 	var above := Vector2(0.0, -0.8 * Iso.PPY)        # a camera mira o peito do heroi
 	var wanted := Iso.to_screen(player.pos) + above
@@ -3206,6 +3223,13 @@ func _update_camera(weight: float) -> void:
 	Iso.grain = _zoom_now * get_viewport().get_final_transform().get_scale().x
 	player.sync()
 	camera.position = Iso.place(player.pos) + Iso.snap(above + _look_at - wanted)
+	var power := 0.0
+	for shake in _quakes:
+		shake[0] -= get_process_delta_time()
+		power = maxf(power, shake[1] * clampf(shake[0] / 0.4, 0.0, 1.0))     # some aos poucos no fim
+	_quakes = _quakes.filter(func(shake): return shake[0] > 0.0)
+	if power > 0.0:
+		camera.position += Vector2(randf_range(-power, power), randf_range(-power, power) * 0.6).round()
 	camera.force_update_scroll()
 
 
