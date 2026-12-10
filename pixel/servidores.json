@@ -1,6 +1,12 @@
 [
 	{
 		"nome": "Mascote",
+		"descricao": "Servidor principal",
 		"endereco": ""
+	},
+	{
+		"nome": "Abismo",
+		"descricao": "Novo servidor em breve",
+		"trancado": true
 	}
 ]

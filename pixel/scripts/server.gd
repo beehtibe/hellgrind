@@ -19,6 +19,7 @@ func _ready() -> void:
 	_label.add_theme_font_size_override("font_size", 16)
 	add_child(_label)
 	Net.server_log.connect(_say)
+	Net.server_name = NAME
 	var error := Net.start_server()
 	if error != "":
 		_say(error)
@@ -41,6 +42,7 @@ func _open_port() -> void:
 		_router_answered.call_deferred(null, "", "O roteador não respondeu: o UPnP deve estar desligado nele.")
 		return
 	var result := upnp.add_port_mapping(Net.PORT, Net.PORT, "Hellgrind", "UDP")
+	upnp.add_port_mapping(Net.STATUS_PORT, Net.STATUS_PORT, "Hellgrind status", "UDP")     # "online" na lista
 	if result != UPNP.UPNP_RESULT_SUCCESS:
 		_router_answered.call_deferred(null, "", "O roteador não deixou abrir a porta (erro %d)." % result)
 		return
@@ -80,6 +82,7 @@ func _exit_tree() -> void:
 		_router.wait_to_finish()
 	if _upnp != null:
 		_upnp.delete_port_mapping(Net.PORT, "UDP")
+		_upnp.delete_port_mapping(Net.STATUS_PORT, "UDP")
 
 
 func _say(text: String) -> void:

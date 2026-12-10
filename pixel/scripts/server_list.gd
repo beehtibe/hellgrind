@@ -6,17 +6,25 @@ class_name ServerList
 const FILE := "res://servidores.json"
 const REMOTE := "https://raw.githubusercontent.com/beehtibe/hellgrind/main/pixel/servidores.json"
 const HOSTING := "user://servidor_ligado.json"     # a janela do servidor anota aqui o nome e o endereco publico dela
-const HERE := "Neste computador"
 
 static var _remote: Array = []
 
 
-## [{"nome", "endereco"}], com "Neste computador" no fim (para quem liga o servidor e quer testar).
+## [{"nome", "descricao", "endereco", "trancado"}].
 static func servers() -> Array:
-	var list: Array = _remote if not _remote.is_empty() else _read(FileAccess.get_file_as_string(FILE))
-	list = list.filter(func(entry): return entry is Dictionary and str(entry.get("nome", "")) != "")
-	list.append({"nome": HERE, "endereco": "127.0.0.1"})
-	return list
+	# A lista do jogo, com o que veio do GitHub por cima (pelo nome): endereco novo ou servidor novo.
+	var list: Array = _read(FileAccess.get_file_as_string(FILE))
+	for fresh in _remote:
+		if not fresh is Dictionary:
+			continue
+		var same := list.filter(func(entry): return entry is Dictionary and entry.get("nome", "") == fresh.get("nome", ""))
+		if same.is_empty():
+			list.append(fresh)
+		else:
+			for field in fresh:
+				if str(fresh[field]) != "":
+					same[0][field] = fresh[field]
+	return list.filter(func(entry): return entry is Dictionary and str(entry.get("nome", "")) != "")
 
 
 static func names() -> Array:
@@ -24,10 +32,12 @@ static func names() -> Array:
 
 
 ## Endereco para conectar. Se o servidor escolhido esta ligado NESTE computador, entra pelo 127.0.0.1
-## (o roteador costuma nao deixar o PC entrar nele mesmo pelo endereco publico).
-static func address_of(server_name: String) -> String:
+## (o roteador costuma nao deixar o PC entrar nele mesmo pelo endereco publico). here = a consulta achou ele aqui.
+static func address_of(server_name: String, here := false) -> String:
+	if here:
+		return "127.0.0.1"
 	for entry in servers():
-		if entry.nome != server_name:
+		if entry.nome != server_name or entry.get("trancado", false):
 			continue
 		var address := str(entry.get("endereco", ""))
 		var hosting = _read_dict(FileAccess.get_file_as_string(HOSTING))

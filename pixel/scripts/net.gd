@@ -9,6 +9,8 @@ extends Node
 const PORT := 7777
 const VERSION := 14             # aumente quando as mensagens mudarem: versoes diferentes nao se conectam
 const MAX_PLAYERS := 32
+const STATUS_PORT := 7778       # o servidor responde aqui se esta ligado e quantos jogam (lista do Jogar Online)
+const STATUS_ASK := "HELLGRIND?"
 const PARTY_MAX := 4
 const CONNECT_TIMEOUT := 8.0
 const GROUND_MAX := 150         # itens no chao por lugar; o mais antigo some
@@ -69,6 +71,8 @@ var area := ""                  # o lugar pedido por ultimo ("vila" ou id do map
 var host := 0                   # quem simula os monstros do lugar
 var portals := {}               # companheiro de grupo -> {"area", "at", "seed"} do portal que ele abriu
 var server_id := ""             # qual servidor e este (as lojinhas ficam guardadas nele)
+var server_name := ""           # o nome dele na lista do Jogar Online ("Mascote")
+var _status := PacketPeerUDP.new()
 
 var _wait := 0.0
 var _address := ""              # o ultimo servidor, para reconectar
@@ -122,6 +126,7 @@ func start_server(port := PORT) -> String:
 		return "Não abriu a porta %d (%s). Já há um servidor ligado?" % [port, error_string(error)]
 	peer.host.compress(ENetConnection.COMPRESS_RANGE_CODER)
 	multiplayer.multiplayer_peer = peer
+	_status.bind(STATUS_PORT)
 	is_server = true
 	status = "on"
 	_load_stalls()
@@ -159,6 +164,17 @@ func _set_patience(id: int) -> void:
 		peer.get_peer(id).set_timeout(32, DEAD_MIN, DEAD_MAX)
 
 
+## Quem pergunta "HELLGRIND?" recebe o nome do servidor, quantos jogam e a versao das mensagens.
+func _answer_status() -> void:
+	while _status.is_bound() and _status.get_available_packet_count() > 0:
+		var ask := _status.get_packet().get_string_from_utf8()
+		if ask != STATUS_ASK:
+			continue
+		_status.set_dest_address(_status.get_packet_ip(), _status.get_packet_port())
+		_status.put_packet(JSON.stringify({"nome": server_name, "jogadores": _players.size(), "max": MAX_PLAYERS,
+				"versao": VERSION}).to_utf8_buffer())
+
+
 func leave() -> void:
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
@@ -173,6 +189,7 @@ func leave() -> void:
 
 func _process(delta: float) -> void:
 	if is_server:
+		_answer_status()
 		_expire_village()
 		_roster_in -= delta
 		if _roster_dirty and _roster_in <= 0.0:

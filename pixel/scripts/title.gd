@@ -8,6 +8,10 @@ const SettingsWindow := preload("res://scripts/settings_window.gd")
 const BRONZE := Color(0.55, 0.4, 0.22)
 const GOLD := Color(0.98, 0.8, 0.42)
 const PARCHMENT := Color(0.93, 0.85, 0.68)
+const GREEN := Color(0.45, 0.95, 0.42)
+const RED := Color(0.95, 0.4, 0.32)
+const ASK_EVERY := 2.0          # de quanto em quanto tempo pergunta aos servidores se estao ligados
+const GIVE_UP := 3.5            # sem resposta nesse tempo = desligado
 const LEFT := 110.0
 const WIDTH := 400.0
 
@@ -19,6 +23,9 @@ var online_page := VBoxContainer.new()
 var _name_box := LineEdit.new()
 var _server := ""                  # nome do servidor escolhido ("Mascote"); o endereco fica escondido
 var _server_row := VBoxContainer.new()
+var _probes := {}                  # endereco -> {"udp", "sent", "first", "reply", "ping"}
+var _ask_in := 0.0
+var _shown := ""                   # o que os cartoes mostram, para so remontar quando mudar
 var _connect: Button
 var class_page: ClassSelect    # so existe enquanto a escolha de classe esta aberta
 var character_page: CharacterSelect    # so existe enquanto a lista de personagens esta aberta
@@ -149,7 +156,7 @@ func _build_online() -> void:
 	_name_box.text_submitted.connect(func(_text): _join())
 	online_page.add_child(_name_box)
 	var pick := Label.new()
-	pick.text = "Servidor"
+	pick.text = "Escolha o servidor"
 	_style_text(pick, 16, PARCHMENT, 5)
 	online_page.add_child(pick)
 	_server_row.add_theme_constant_override("separation", 8)
@@ -166,21 +173,156 @@ func _build_online() -> void:
 	Net.dropped.connect(_on_failed.bind("Conexão perdida"))
 
 
-## Um botao por servidor; o escolhido fica dourado. So o nome aparece.
-func _fill_servers() -> void:
+## Um cartao por servidor: nome em verde, se esta ligado, quantos jogam e o ping. O endereco nunca aparece.
+func _fill_servers(force := true) -> void:
+	var list := ServerList.servers()
+	var open := list.filter(func(entry): return not entry.get("trancado", false))
+	if not open.is_empty() and not open.any(func(entry): return entry.nome == _server):
+		_server = open[0].nome
+	var cards := []
+	for entry: Dictionary in list:
+		cards.append([entry, _state_of(entry)])
+	var key := str(cards) + _server
+	if not force and key == _shown:
+		return
+	_shown = key
 	for old in _server_row.get_children():
 		old.queue_free()
-	var names := ServerList.names()
-	if not names.has(_server):
-		_server = names[0]
-	for server_name: String in names:
-		var button := _button(_server_row, server_name, func():
-			_server = server_name
-			_fill_servers(), 20, 46)
-		if server_name == _server:
-			button.text = "»  %s  «" % server_name
-			button.add_theme_color_override("font_color", GOLD)
-			button.add_theme_stylebox_override("normal", _box(Color(0.24, 0.14, 0.05, 0.96), GOLD))
+	for card in cards:
+		_server_card(card[0], card[1])
+	if _connect != null and not _connect.disabled:
+		_connect.text = "Conectar ao %s" % _server if _server != "" else "Nenhum servidor aberto"
+
+
+## {"state": "trancado"/"consultando"/"online"/"offline"/"versao", "players", "max", "ping", "here"}
+func _state_of(entry: Dictionary) -> Dictionary:
+	if entry.get("trancado", false):
+		return {"state": "trancado"}
+	var local: Dictionary = _probes.get("127.0.0.1", {})
+	if local.get("reply", {}).get("nome", "") == entry.nome:
+		return _reply_state(local, true)
+	var address: String = entry.get("endereco", "")
+	if address == "":
+		return {"state": "offline"} if local.get("first", -1.0) >= 0.0 and _late(local) else {"state": "consultando"}
+	var probe: Dictionary = _probes.get(address, {})
+	if probe.get("reply", {}).is_empty():
+		return {"state": "offline"} if _late(probe) else {"state": "consultando"}
+	return _reply_state(probe, false)
+
+
+func _reply_state(probe: Dictionary, here: bool) -> Dictionary:
+	var reply: Dictionary = probe.reply
+	if int(reply.get("versao", 0)) != Net.VERSION:
+		return {"state": "versao", "here": here}
+	return {"state": "online", "players": int(reply.get("jogadores", 0)), "max": int(reply.get("max", 0)), "here": here,
+			"ping": int(probe.get("ping", 0))}
+
+
+func _late(probe: Dictionary) -> bool:
+	return probe.get("reply", {}).is_empty() and probe.get("first", -1.0) >= 0.0 \
+			and Time.get_ticks_msec() / 1000.0 - float(probe.first) > GIVE_UP
+
+
+func _server_card(entry: Dictionary, info: Dictionary) -> void:
+	var server_name: String = entry.nome
+	var locked: bool = info.state == "trancado"
+	var chosen := server_name == _server and not locked
+	var card := Button.new()
+	card.custom_minimum_size = Vector2(WIDTH, 72)
+	card.focus_mode = Control.FOCUS_NONE
+	card.disabled = locked
+	card.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
+	var edge := GREEN if chosen else BRONZE
+	card.add_theme_stylebox_override("normal", _box(Color(0.06, 0.16, 0.07, 0.95) if chosen else Color(0.075, 0.055, 0.045, 0.92), edge))
+	card.add_theme_stylebox_override("hover", _box(Color(0.09, 0.2, 0.08, 0.97), GREEN))
+	card.add_theme_stylebox_override("pressed", _box(Color(0.06, 0.16, 0.07, 0.98), GREEN))
+	card.add_theme_stylebox_override("disabled", _box(Color(0.04, 0.035, 0.035, 0.85), Color(0.3, 0.27, 0.25)))
+	card.pressed.connect(func():
+		_server = server_name
+		_fill_servers())
+	_server_row.add_child(card)
+
+	var color: Color = {"online": GREEN, "offline": RED, "versao": GOLD, "trancado": Color(0.45, 0.42, 0.4)}.get(info.state, Color(0.7, 0.66, 0.6))
+	var light := Control.new()
+	light.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	light.position = Vector2(22, 26)
+	light.draw.connect(func():
+		light.draw_circle(Vector2.ZERO, 8.0, Color(color, 0.25))
+		light.draw_circle(Vector2.ZERO, 5.0, color))
+	card.add_child(light)
+
+	var title := Label.new()
+	title.text = server_name
+	_style_text(title, 22, Color(0.5, 0.48, 0.45) if locked else GREEN, 5)
+	title.position = Vector2(40, 6)
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(title)
+
+	var detail := Label.new()
+	var about: String = entry.get("descricao", "")
+	match info.state:
+		"online":
+			detail.text = "%d de %d jogando  ·  %s" % [info.players, info.max, "neste computador" if info.here else "%d ms" % info.ping]
+		"offline":
+			detail.text = "Desligado agora" + ("  ·  " + about if about != "" else "")
+		"versao":
+			detail.text = "Versão diferente: atualize o jogo pelo lançador"
+		"trancado":
+			detail.text = about if about != "" else "Em breve"
+		_:
+			detail.text = "Consultando..."
+	_style_text(detail, 14, Color(0.5, 0.47, 0.44) if locked else Color(0.8, 0.75, 0.64), 4)
+	detail.position = Vector2(40, 40)
+	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(detail)
+
+	var tag := Label.new()
+	tag.text = {"online": "ONLINE", "offline": "OFFLINE", "versao": "ONLINE", "trancado": "TRANCADO"}.get(info.state, "...")
+	_style_text(tag, 14, color, 4)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tag.position = Vector2(WIDTH - 130, 8)
+	tag.size = Vector2(114, 20)
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(tag)
+
+
+## Pergunta a cada servidor (e a este computador) se esta ligado; a resposta chega em _process.
+func _ask_servers() -> void:
+	var targets := ["127.0.0.1"]
+	for entry in ServerList.servers():
+		var address: String = entry.get("endereco", "")
+		if not entry.get("trancado", false) and address != "" and not targets.has(address):
+			targets.append(address)
+	var now := Time.get_ticks_msec() / 1000.0
+	for address: String in targets:
+		if not _probes.has(address):
+			var udp := PacketPeerUDP.new()
+			udp.set_dest_address(address.get_slice(":", 0), Net.STATUS_PORT)
+			_probes[address] = {"udp": udp, "first": now, "reply": {}, "sent": now}
+		var probe: Dictionary = _probes[address]
+		probe.sent = now
+		probe.udp.put_packet(Net.STATUS_ASK.to_utf8_buffer())
+
+
+func _process(delta: float) -> void:
+	if not online_page.visible:
+		return
+	_ask_in -= delta
+	if _ask_in <= 0.0:
+		_ask_in = ASK_EVERY
+		_ask_servers()
+	var now := Time.get_ticks_msec() / 1000.0
+	for probe: Dictionary in _probes.values():
+		while probe.udp.get_available_packet_count() > 0:
+			var reply = JSON.parse_string(probe.udp.get_packet().get_string_from_utf8())
+			if reply is Dictionary:
+				probe.reply = reply
+				probe.ping = int((now - float(probe.sent)) * 1000.0)
+				probe.seen = now
+		if not probe.reply.is_empty() and now - float(probe.get("seen", now)) > GIVE_UP + ASK_EVERY:
+			probe.reply = {}          # parou de responder: desligou
+			probe.first = now - GIVE_UP - 0.01
+	_fill_servers(false)
 
 
 ## Busca no GitHub a lista mais nova (o endereco do Mascote muda de vez em quando).
@@ -201,8 +343,10 @@ func _show_online(open: bool) -> void:
 	_show_main()
 	main_page.visible = not open
 	online_page.visible = open
-	_connect.text = "Conectar"
 	_connect.disabled = false
+	_shown = ""
+	_ask_in = 0.0
+	_fill_servers()
 
 
 func _join() -> void:
@@ -213,9 +357,15 @@ func _join() -> void:
 		return
 	Options.write("nome", _name_box.text.strip_edges())
 	Options.write("servidor", _server)
-	var address := ServerList.address_of(_server)
+	if _server == "":
+		return
+	var entry := {}
+	for each in ServerList.servers():
+		if each.nome == _server:
+			entry = each
+	var address := ServerList.address_of(_server, _state_of(entry).get("here", false))
 	if address == "":
-		_connect.text = "%s está sem endereço ainda" % _server
+		_connect.text = "O %s está desligado agora" % _server
 		return
 	_connect.text = "Conectando..."
 	_connect.disabled = true
