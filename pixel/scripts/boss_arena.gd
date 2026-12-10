@@ -16,8 +16,8 @@ var _clock := 0.0
 ## Planta os fachos onde a borda da sala cruza o chao (a entrada e o que mais abrir para fora).
 func build(dungeon: Dungeon) -> void:
 	clear()
-	if dungeon.arena == Vector3.INF:
-		return
+	if dungeon.arena == Vector3.INF or dungeon.world_boss:
+		return                      # o Chefe Mundial nao prende ninguem: da para chegar e sair a qualquer hora
 	var count := int(TAU * Dungeon.ARENA_RADIUS / SPACING)
 	for i in count:
 		var way := Vector3(cos(TAU * i / count), 0, sin(TAU * i / count))
@@ -45,7 +45,7 @@ func clear() -> void:
 func advance(delta: float) -> void:
 	var dungeon: Dungeon = main.dungeon
 	var player: Player = main.player
-	if dungeon == null or dungeon.arena == Vector3.INF or main.loading.busy():
+	if dungeon == null or dungeon.arena == Vector3.INF or dungeon.world_boss or main.loading.busy():
 		return
 	_clock += delta
 	var alive: bool = not dungeon.dead.has(dungeon.boss_slot)

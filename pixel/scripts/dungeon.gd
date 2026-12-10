@@ -60,12 +60,18 @@ const SIGNATURE := {
 	"ferrugem": ["engrenagem", "espadas", null],
 	"penhascos": ["pararaios", "runas", Color(0.35, 0.6, 1.0)],
 	"ascensao": ["candelabro", "penas", Color(1.0, 0.82, 0.35)],
+	"mundial": ["coluna", "runas", Color(0.5, 1.0, 0.3)],
 }
 
 const GRAVES := 12            # covas abertas num mapa do tamanho do inicial (vezes a escala)
 const GRAVES_APART := 9.0     # distancia minima entre duas
 
 const HUGE := ["colosso", "golem", "automato", "carniceiro"]
+
+## Arena do Chefe Mundial: um caminho curto da chegada ate um circulo grande.
+const WORLD_START := Vector2(9.0, 42.0)
+const WORLD_ROAD := 16.0
+const WORLD_ARENA := 15.5
 
 static var current := {}                  # o lugar montado, para o nome e o nivel de cada ponto
 
@@ -93,6 +99,8 @@ var tufts: Array = []                     # [qual desenho, x, z, virado]
 var arrival := Vector3.ZERO
 var boss_slot := -1                       # numero do chefe da DG
 var arena := Vector3.INF                  # so as DGs tem: o meio da sala do chefe
+var arena_radius := ARENA_RADIUS          # o Chefe Mundial tem uma arena maior, e sem barreira
+var world_boss := false                   # a arena do Chefe Mundial (Campaign.AREAS.mundial)
 var dead := {}                            # numero do bicho -> true
 var sites: Array = []                     # clareiras, da entrada para o fim: onde ficam as etapas das missoes
 var seen := PackedByteArray()             # mapa ja descoberto
@@ -113,7 +121,7 @@ static func area() -> Rect2:
 static func zone(at: Vector3) -> Array:
 	if current.is_empty():
 		return [ORIGIN.x, 1, ""]
-	var deep := 1 if at.x - ORIGIN.x > current.length * 0.55 else 0
+	var deep := 1 if at.x - ORIGIN.x > current.length * 0.55 and not current.get("world", false) else 0
 	return [ORIGIN.x, current.level + deep, current.name]
 
 
@@ -121,18 +129,28 @@ func _init(from_seed: int, place := "cemiterio") -> void:
 	id = place
 	spec = Campaign.AREAS[place]
 	interior = Campaign.is_dg(place)
+	world_boss = spec.get("world", false)
 	theme = spec.theme
 	length = SIZE.x * (0.72 if interior else 1.0)
+	if world_boss:
+		length = WORLD_START.x + WORLD_ROAD + WORLD_ARENA + 8.0
+		arena_radius = WORLD_ARENA - 2.5
 	seed_value = from_seed
 	_rng.seed = from_seed
 	_noise.seed = from_seed & 0x7FFFFFFF
 	_noise.frequency = 0.22
-	current = {"id": place, "level": Progress.scaled_level(Campaign.level_of(place)), "name": spec.name, "length": length}
+	current = {"id": place, "level": Progress.scaled_level(Campaign.level_of(place)), "name": spec.name, "length": length, "world": world_boss}
 	floor_cells.resize(columns * rows)
 	path_cells.resize(columns * rows)
-	_layout()
+	if world_boss:
+		_arena_layout()
+	else:
+		_layout()
 	_dig()
-	_features()
+	if world_boss:
+		_arena_features()
+	else:
+		_features()
 	_furnish()
 	_surround()
 	_grow()
@@ -187,6 +205,37 @@ func _layout() -> void:
 		_lines.append([root, middle, _rng.randf_range(3.5, 4.1)])
 		_lines.append([middle, end, _rng.randf_range(3.5, 4.1)])
 		_spots.append([end, _rng.randf_range(4.5, 6.5), true])
+
+
+## Chefe Mundial: a chegada, um corredor e a arena redonda.
+func _arena_layout() -> void:
+	var start := WORLD_START
+	var center := start + Vector2(WORLD_ROAD + WORLD_ARENA, 0)
+	_road = [start, start + Vector2(WORLD_ROAD * 0.5, 0), center]
+	_lines.append([start, center, 4.6])
+	_spots.append([start, 5.5, false])
+	_spots.append([start + Vector2(WORLD_ROAD * 0.5, 0), 4.5, false])
+	_spots.append([center, WORLD_ARENA, false])
+
+
+func _arena_features() -> void:
+	var start: Vector2 = _road[0]
+	arrival = _world(start + Vector2(0.6, 0))
+	arrivals = {"entrada": arrival}
+	_gate("saida", _world(start + Vector2(-2.6, 0)), "")       # o vortice verde de volta para a vila
+	arena = _world(_road[-1])
+	chest = arena + Vector3(-4.5, 0, 1.5)
+	circles.append([Vector2(chest.x, chest.z), 0.6])
+	_keep += [arena, chest, chest + Vector3(-1.2, 0, 0)]
+	# Colunas de pe em volta da arena, com fogo verde.
+	for i in 10:
+		var way := Vector2.RIGHT.rotated(TAU * (i + 0.5) / 10.0)
+		var p: Vector2 = _road[-1] + way * (WORLD_ARENA - 1.6)
+		if absf(way.angle_to(Vector2.LEFT)) < 0.45:
+			continue                    # a boca do corredor fica livre
+		_put("coluna", p, true, i % 3)
+		if i % 2 == 0:
+			lights.append({"at": _world(p), "color": theme.flame, "radius": 5.0, "energy": 0.9, "flicker": true})
 
 
 ## Abre o chao em volta dos corredores e das clareiras, com a beirada irregular.
@@ -416,6 +465,13 @@ func _furnish() -> void:
 	var finish: Vector2 = _road[-1]
 	for offset in [Vector2(-3.5, -4.5), Vector2(-3.5, 4.5), Vector2(3.5, -4.5), Vector2(3.5, 4.5)]:
 		_lamp("braseiro", finish + offset, theme.get("flame", Color("7dffa0")), 5.0, true)
+	if world_boss:
+		# A arena fica limpa para a luta: so runas e ossos no chao (da para pisar).
+		for attempt in 260:
+			var p: Vector2 = _road[-1] + Vector2.RIGHT.rotated(_rng.randf() * TAU) * _rng.randf_range(2.0, WORLD_ARENA - 1.0)
+			if _floor_local(p.x, p.y):
+				_put("runas" if attempt % 3 else "ossada", p, false)
+		return
 	if theme.get("clean", false):
 		_cemetery()
 		return
@@ -655,6 +711,10 @@ func _grow() -> void:
 # --------------------------------------------------------------------- bichos
 
 func _populate() -> void:
+	if world_boss:
+		boss_slot = 0
+		packs.append({"at": arena, "kinds": {spec.boss[0]: 1}, "leader": "", "boss": spec.boss[1]})
+		return
 	var places: Array = []
 	for i in range(1, _spots.size()):
 		if i != _road.size() - 1:

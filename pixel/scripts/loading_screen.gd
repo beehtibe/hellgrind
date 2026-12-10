@@ -137,6 +137,8 @@ func _draw_page() -> void:
 		level = "Ato %d  ·  %s" % [Campaign.act_of(place), level]
 		if Campaign.hostile_text(place) != "":
 			level += "  ·  " + Campaign.hostile_text(place)
+		if place == Net.BOSS_AREA:
+			level = "Chefe Mundial  ·  nível %d  ·  foge em %s" % [Campaign.level_of(place), WorldBoss.clock(Net.boss_left())]
 	_text(font, Vector2(view.x * 0.5, view.y - 138), Campaign.name_of(place).to_upper(), 46, Color(1.0, 0.82, 0.42))
 	_text(font, Vector2(view.x * 0.5, view.y - 102), tagline, 20, Color(0.93, 0.86, 0.72))
 	_text(font, Vector2(view.x * 0.5, view.y - 74), level, 15, Color(0.7, 0.64, 0.54))

@@ -321,7 +321,21 @@ const AREAS := {
 		"boss": ["serafim", "Azrael, o Serafim Caído"],
 		"theme": {"dirt": 0.45, "tint": Color(0.92, 0.82, 0.66), "air": Color(0.76, 0.68, 0.56), "rows": 2, "flame": Color(1.0, 0.85, 0.35), "edge": {"estatua": 4, "vila/anjo": 2, "rocha": 4}, "inside": {"vila/anjo": 2, "estatua": 3, "lapide": 3, "ossada": 5}},
 	},
+	# O Chefe Mundial (Net.BOSS_AREA): uma arena redonda que o servidor abre a cada hora cheia, para todos juntos.
+	# O nivel vem do servidor (a media de quem esta online); "world" faz o Dungeon montar a arena.
+	"mundial": {
+		"name": "Arena do Devorador", "level": 1, "act": 2, "world": true, "art": "mundial",
+		"tagline": "Ele acordou com fome. Venham todos, ou ninguém volta.",
+		"races": [], "tough": [],
+		"boss": ["vorgrath", "Vorgrath, o Devorador"],
+		"theme": {"dirt": 0.7, "tint": Color(0.78, 0.74, 0.8), "air": Color(0.62, 0.55, 0.6), "rows": 0,
+			"flame": Color(0.5, 1.0, 0.3), "grass": 500, "tall": 40, "mist": Color(0.4, 0.85, 0.3),
+			"edge": {"rocha": 6, "estatua": 1, "seca": 2}, "inside": {"ossada": 4, "seixo": 3}},
+	},
 }
+
+## Cor do Chefe Mundial (aura e nome).
+const WORLD_COLOR := Color(0.5, 1.0, 0.3)
 
 ## Aspecto de cada chefe: a cor dele no jogo e a dos unicos que so ele solta.
 const ASPECTS := {
@@ -353,6 +367,8 @@ static func boss_color(boss_name: String) -> Color:
 	for id in ASPECTS:
 		if AREAS[id].boss[1] == boss_name:
 			return ASPECTS[id][1]
+	if AREAS.mundial.boss[1] == boss_name:
+		return WORLD_COLOR
 	return Color.WHITE
 
 
@@ -534,6 +550,8 @@ const PER_ACT := 10
 ## Nivel dos monstros de um lugar. O `level` da tabela e o degrau dos premios; os bichos acompanham
 ## o nivel em que o heroi costuma chegar, que e cerca do dobro (cemiterio 1, bosque 4, toca 6...).
 static func level_of(id: String) -> int:
+	if id == Net.BOSS_AREA:
+		return int(Net.boss.get("level", 1))
 	var step: int = AREAS[id].level
 	return 1 if step <= 1 else step * 2
 

@@ -7,7 +7,7 @@ extends Node
 ## do grupo recebem as posicoes e mandam os golpes para ele. O personagem continua salvo no PC de cada um.
 
 const PORT := 7777
-const VERSION := 14             # aumente quando as mensagens mudarem: versoes diferentes nao se conectam
+const VERSION := 15             # aumente quando as mensagens mudarem: versoes diferentes nao se conectam
 const MAX_PLAYERS := 32
 const STATUS_PORT := 7778       # o servidor responde aqui se esta ligado e quantos jogam (lista do Jogar Online)
 const STATUS_ASK := "HELLGRIND?"
@@ -25,6 +25,10 @@ const ROSTER_EVERY := 0.25      # a lista de quem esta online sai junta, no maxi
 # Queda sem aviso (PC travou, internet caiu): em quantos ms a outra ponta desiste.
 const DEAD_MIN := 6000
 const DEAD_MAX := 15000
+## Chefe Mundial: abre um portal na vila a cada hora cheia; quem entra divide o mesmo mapa (sem grupo).
+const BOSS_AREA := "mundial"
+const BOSS_LASTS := 1800.0      # segundos ate o chefe fugir
+const BOSS_RANKING := 10        # quantos aparecem no placar
 
 # ------------------------------------------------------------------ avisos (cliente)
 signal connected
@@ -59,6 +63,8 @@ signal shop_refused(reason: String)
 signal shop_closed(key: String, reason: String, sales: Array)
 signal shop_resumed(key: String, sales: Array)   # voltei e ela continua aberta
 signal welcomed
+## o Chefe Mundial mudou: abriu, mudou o placar, morreu ou fugiu (ver `boss`)
+signal boss_changed
 # ------------------------------------------------------------------ avisos (servidor)
 signal server_log(text: String)
 
@@ -73,6 +79,9 @@ var portals := {}               # companheiro de grupo -> {"area", "at", "seed"}
 var server_id := ""             # qual servidor e este (as lojinhas ficam guardadas nele)
 var server_name := ""           # o nome dele na lista do Jogar Online ("Mascote")
 var _status := PacketPeerUDP.new()
+## Chefe Mundial, como o servidor contou: {"id", "state" ("aberto", "derrotado", "fugiu"), "level", "ends" (relogio
+## deste PC, em segundos), "ranking" [[nome, dano]], "inside" (quantos estao la)}. {} = nunca abriu.
+var boss := {}
 
 var _wait := 0.0
 var _address := ""              # o ultimo servidor, para reconectar
@@ -92,6 +101,12 @@ var _stalls := {}               # chave -> {"seller", "owner", "title", "goods",
 var _next_seller := -1          # o boneco de quem saiu tem numero negativo
 var _trade_asks := {}           # convidado -> quem pediu
 var _trades := {}               # jogador -> mesa (a mesma para os dois)
+# Chefe Mundial (servidor)
+var _boss := {}                 # {"id", "state", "level", "ends" (unix), "record" {"seed", "dead", "difficulty"}}
+var _boss_damage := {}          # nome -> dano no chefe desta vez
+var _boss_hour := -1            # a hora cheia que ja abriu
+var _boss_dirty := false
+var _boss_tick := 0.0
 
 
 func _ready() -> void:
@@ -185,12 +200,14 @@ func leave() -> void:
 	portals = {}
 	area = ""
 	host = 0
+	boss = {}
 
 
 func _process(delta: float) -> void:
 	if is_server:
 		_answer_status()
 		_expire_village()
+		_boss_clock(delta)
 		_roster_in -= delta
 		if _roster_dirty and _roster_in <= 0.0:
 			_roster_dirty = false
@@ -383,6 +400,8 @@ func _s_hello(version: int, player_name: String, class_id: String, level: int, l
 	_players[id] = {"name": wanted, "class": class_id, "level": level, "look": look, "state": [], "party": 0, "key": "", "area": "", "portal": {}, "stall": ""}
 	server_log.emit("%s entrou (%d online)" % [wanted, _players.size()])
 	_c_welcome.rpc_id(id, server_id)
+	if not _boss.is_empty():
+		_c_boss.rpc_id(id, _boss_card())
 	_send_roster()
 
 
@@ -408,6 +427,8 @@ func _on_peer_left(id: int) -> void:
 func _key_for(id: int, where: String) -> String:
 	if where == "vila":
 		return "vila"
+	if where == BOSS_AREA:
+		return "mundo"              # o chefe mundial e um lugar so para todo o servidor
 	var group: int = _players[id].party
 	return "g%d:%s" % [group, where] if group > 0 else "s%d:%s" % [id, where]
 
@@ -425,7 +446,9 @@ func _s_enter(where: String, seed_value: int, dead: Array, fresh: bool, difficul
 	if not _places.has(key):
 		_places[key] = {"members": [], "host": id, "record": {}}
 	var place: Dictionary = _places[key]
-	if where != "vila":
+	if where == BOSS_AREA:
+		place.record = _boss.get("record", {"seed": seed_value, "dead": {}, "difficulty": 0})
+	elif where != "vila":
 		# O lugar sorteado do grupo e lembrado enquanto o grupo existir, mesmo vazio.
 		var group: int = player.party
 		var record: Dictionary = _parties[group].instances.get(where, {}) if group > 0 else place.record
@@ -445,9 +468,11 @@ func _s_enter(where: String, seed_value: int, dead: Array, fresh: bool, difficul
 	if place.members.is_empty():
 		place.host = id
 	place.members.append(id)
+	_boss_dirty = _boss_dirty or key == "mundo"
 	player.key = key
 	player.area = where
-	var info := {"area": where, "seed": place.record.get("seed", 0), "dead": place.record.get("dead", {}).keys(), "host": place.host, "difficulty": place.record.get("difficulty", 0)}
+	var info := {"area": where, "seed": place.record.get("seed", 0), "dead": place.record.get("dead", {}).keys(), "host": place.host, "difficulty": place.record.get("difficulty", 0),
+			"level": _boss.get("level", 1) if where == BOSS_AREA else 0}
 	_c_placed.rpc_id(id, info)
 	for uid: int in _ground.get(key, {}):
 		var drop: Array = _ground[key][uid]
@@ -478,6 +503,7 @@ func _depart(id: int) -> void:
 		return
 	var place: Dictionary = _places[key]
 	place.members.erase(id)
+	_boss_dirty = _boss_dirty or key == "mundo"
 	for other: int in place.members:
 		_c_peer_gone.rpc_id(other, id)
 	if place.members.is_empty():
@@ -1194,3 +1220,122 @@ func _c_shop_resumed(key: String, sales: Array) -> void:
 func _c_welcome(id: String) -> void:
 	server_id = id
 	welcomed.emit()
+
+
+# ------------------------------------------------------------------ Chefe Mundial
+
+## Cliente: o dano que fiz no chefe desde o ultimo aviso.
+func boss_hit(amount: int) -> void:
+	if online() and amount > 0:
+		_s_boss_hit.rpc_id(1, amount)
+
+
+## Cliente: o chefe caiu no meu mapa.
+func boss_down(event: int) -> void:
+	if online():
+		_s_boss_down.rpc_id(1, event)
+
+
+## Cliente (ferramenta de teste): abre o chefe agora, sem esperar a hora cheia.
+func boss_force() -> void:
+	if online():
+		_s_boss_force.rpc_id(1)
+
+
+## Segundos ate o chefe fugir (ou ate a proxima hora cheia, sem chefe aberto).
+func boss_left() -> float:
+	if boss.get("state", "") == "aberto":
+		return maxf(boss.ends - Time.get_ticks_msec() / 1000.0, 0.0)
+	var now := Time.get_datetime_dict_from_system()
+	return 3600.0 - now.minute * 60 - now.second
+
+
+## Servidor: confere a hora, a fuga e manda o placar de tanto em tanto.
+func _boss_clock(delta: float) -> void:
+	_boss_tick -= delta
+	if _boss_tick > 0.0:
+		return
+	_boss_tick = 1.0
+	var now := Time.get_datetime_dict_from_system()
+	if now.minute == 0 and now.hour != _boss_hour and _boss.get("state", "") != "aberto" and not _players.is_empty():
+		_boss_hour = now.hour
+		_open_boss()
+	if _boss.get("state", "") == "aberto" and Time.get_unix_time_from_system() >= _boss.ends:
+		_close_boss("fugiu")
+	if _boss_dirty:
+		_boss_dirty = false
+		_send_boss()
+
+
+func _open_boss() -> void:
+	var total := 0
+	for p: Dictionary in _players.values():
+		total += int(p.level)
+	var level := clampi(roundi(float(total) / maxi(_players.size(), 1)), 1, 99)
+	_boss = {"id": _boss.get("id", 0) + 1, "state": "aberto", "level": level, "ends": Time.get_unix_time_from_system() + BOSS_LASTS,
+			"record": {"seed": randi() & 0x7FFFFFFF, "dead": {}, "difficulty": 0}}
+	_boss_damage = {}
+	server_log.emit("Chefe Mundial aberto (nível %d, %d min)" % [level, int(BOSS_LASTS / 60)])
+	# Quem ficou dentro do mapa do chefe anterior vai para o sorteio novo.
+	if _places.has("mundo"):
+		var place: Dictionary = _places.mundo
+		place.record = _boss.record
+		for id: int in place.members:
+			_c_placed.rpc_id(id, {"area": BOSS_AREA, "seed": _boss.record.seed, "dead": [], "host": place.host, "difficulty": 0, "level": level})
+	_send_boss()
+
+
+func _close_boss(how: String) -> void:
+	_boss.state = how
+	_boss.record.dead[0] = true          # quem entrar depois nao acha o chefe de pe (fugiu ou caiu)
+	server_log.emit("Chefe Mundial %s" % ("derrotado" if how == "derrotado" else "fugiu"))
+	_send_boss()
+
+
+func _boss_card() -> Dictionary:
+	var ranking: Array = []
+	for who: String in _boss_damage:
+		ranking.append([who, _boss_damage[who]])
+	ranking.sort_custom(func(a, b): return a[1] > b[1])
+	var inside: int = _places.get("mundo", {}).get("members", []).size()
+	return {"id": _boss.id, "state": _boss.state, "level": _boss.level, "left": maxf(_boss.ends - Time.get_unix_time_from_system(), 0.0),
+			"ranking": ranking.slice(0, BOSS_RANKING), "inside": inside}
+
+
+func _send_boss() -> void:
+	if _boss.is_empty():
+		return
+	var card := _boss_card()
+	for id: int in _players:
+		_c_boss.rpc_id(id, card)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_boss_hit(amount: int) -> void:
+	var id := _known()
+	if id == 0 or _boss.get("state", "") != "aberto" or _players[id].key != "mundo":
+		return
+	var who: String = _players[id].name
+	_boss_damage[who] = _boss_damage.get(who, 0) + clampi(amount, 0, 50000000)
+	_boss_dirty = true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_boss_down(event: int) -> void:
+	var id := _known()
+	if id == 0 or _boss.get("state", "") != "aberto" or _boss.id != event or _players[id].key != "mundo":
+		return
+	_close_boss("derrotado")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _s_boss_force() -> void:
+	if _known() != 0 and _boss.get("state", "") != "aberto":
+		_open_boss()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _c_boss(card: Dictionary) -> void:
+	card.ends = Time.get_ticks_msec() / 1000.0 + float(card.get("left", 0.0))
+	boss = card
+	boss_changed.emit()

@@ -228,7 +228,9 @@ func _share_hunters() -> void:
 	hunters.append(main.player)
 	hunters.append_array(avatars.values())
 	# Fora da vila so quem e do grupo divide o mapa: a vida e o drop sobem com quem esta nele.
-	main.bestiary.set_crowd(1 if Net.area == "vila" else mini(hunters.size(), Net.PARTY_MAX))
+	# No Chefe Mundial entra o servidor todo: a vida dele cresce com cada um que chega.
+	var cap := Net.MAX_PLAYERS if Net.area == Net.BOSS_AREA else Net.PARTY_MAX
+	main.bestiary.set_crowd(1 if Net.area == "vila" else mini(hunters.size(), cap))
 
 
 func _look() -> Dictionary:

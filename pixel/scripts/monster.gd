@@ -44,6 +44,8 @@ const KINDS := {
 	"automato": {"name": "Autômato de Ferro", "life": 148, "damage": Vector2i(10, 15), "element": "fisico", "speed": 0.9, "range": 1.65, "pause": 2.8, "windup": 0.85, "radius": 0.68, "height": 2.7, "stride": 1.5, "xp": 33, "heavy": true},
 	"gargula": {"name": "Gárgula da Tormenta", "life": 58, "damage": Vector2i(7, 11), "element": "raio", "speed": 2.3, "range": 1.25, "pause": 1.8, "windup": 0.5, "radius": 0.48, "height": 2.0, "stride": 1.7, "xp": 16},
 	"anjo": {"name": "Anjo Caído", "life": 82, "damage": Vector2i(8, 13), "element": "raio", "speed": 1.6, "range": 1.7, "pause": 2.1, "windup": 0.6, "radius": 0.46, "height": 2.4, "stride": 1.5, "xp": 23},
+	# --- o Chefe Mundial (ferramentas/mundial.py). world = conta o dano de cada jogador para o placar
+	"vorgrath": {"name": "Vorgrath, o Devorador", "life": 5200, "damage": Vector2i(16, 24), "element": "maldito", "speed": 1.35, "range": 2.9, "pause": 2.4, "windup": 0.8, "radius": 1.25, "height": 6.2, "stride": 2.9, "xp": 900, "heavy": true, "boss": true, "giant": true, "world": true},
 	"serafim": {"name": "Serafim Caído", "life": 600, "damage": Vector2i(13, 20), "element": "fogo", "speed": 1.6, "range": 2.1, "pause": 2.2, "windup": 0.7, "radius": 0.72, "height": 3.4, "stride": 1.9, "xp": 220, "heavy": true, "boss": true, "giant": true},
 }
 ## Poderes de elite (o campeao de cada horda): quantos, depende da dificuldade (Progress.DIFFICULTIES).
@@ -285,13 +287,15 @@ func _add_aura(color: Color) -> void:
 
 
 ## Escudo de elite de pe agora? Na marionete vale o que o dono avisou.
-static var relayed := false       # aplicando o golpe de um companheiro, que ja foi conferido la
+static var relayed := false
+## Dano que o heroi deste computador fez no Chefe Mundial desde o ultimo aviso (WorldBoss manda ao servidor).
+static var world_damage := 0       # aplicando o golpe de um companheiro, que ja foi conferido la
 
 
 ## O chefe nao leva nada de quem esta do lado de fora da barreira dele.
 func warded() -> bool:
 	return not relayed and title != "" and world.dungeon != null and world.dungeon.arena != Vector3.INF \
-			and not hunters.is_empty() and hunters[0].fence == Vector3.INF
+			and not world.dungeon.world_boss and not hunters.is_empty() and hunters[0].fence == Vector3.INF
 
 
 func shielded() -> bool:
@@ -329,6 +333,8 @@ func _show(anim: String, index: int) -> void:
 func hurt(amount: int, from: Vector3) -> void:
 	if dead or warded():
 		return
+	if not relayed and info.get("world", false):
+		world_damage += amount          # o placar do Chefe Mundial: so os golpes deste computador
 	if puppet:
 		_flash = 0.12
 		life = maxf(life - amount, maxf(floor_life, 1.0))      # quem decide a morte e o dono
@@ -736,7 +742,7 @@ func shift(offset: Vector3) -> void:
 	# O chefe nao sai da sala dele.
 	if title != "" and world.dungeon != null and world.dungeon.arena != Vector3.INF:
 		var out := Iso.flat(next, world.dungeon.arena)
-		if out > Dungeon.ARENA_RADIUS - 0.6 and out > Iso.flat(pos, world.dungeon.arena):
+		if out > world.dungeon.arena_radius - 0.6 and out > Iso.flat(pos, world.dungeon.arena):
 			return
 	pos = next
 

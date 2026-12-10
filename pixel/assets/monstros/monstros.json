@@ -1176,5 +1176,43 @@
     "fps": 11
    }
   }
+ },
+ "vorgrath": {
+  "celula": [
+   416,
+   352
+  ],
+  "ancora": [
+   208,
+   262
+  ],
+  "colunas": 16,
+  "golpe": 4,
+  "anims": {
+   "idle": {
+    "inicio": 0,
+    "quadros": 4,
+    "direcoes": 8,
+    "fps": 5
+   },
+   "walk": {
+    "inicio": 32,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 10
+   },
+   "attack": {
+    "inicio": 96,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 12
+   },
+   "death": {
+    "inicio": 160,
+    "quadros": 8,
+    "direcoes": 8,
+    "fps": 11
+   }
+  }
  }
 }

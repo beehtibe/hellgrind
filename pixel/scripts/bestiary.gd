@@ -336,6 +336,8 @@ func _draw_boss_bar(font: Font) -> void:
 
 ## A moldura do chefe e a da DG dele (os nomes dos desenhos sao os ids das DGs).
 func _frame_of(boss_name: String) -> String:
+	if Campaign.AREAS.mundial.boss[1] == boss_name:
+		return "catedral"           # o Chefe Mundial usa a moldura dourada do ultimo chefe
 	for id in BossFrames.SLOTS:
 		if Campaign.AREAS[id].boss[1] == boss_name:
 			return id

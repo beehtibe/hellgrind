@@ -55,6 +55,7 @@ var _chest_circle: Array = []       # o obstaculo dele, tirado do caminho enquan
 var _chest_opening := false
 const BossArena := preload("res://scripts/boss_arena.gd")
 var boss_arena := BossArena.new()
+var world_boss := WorldBoss.new()    # o Chefe Mundial: portal na vila, aviso no topo, placar e bau
 var _tags: Array = []               # etiquetas flutuantes
 var _quest_ready := false
 var _fires: Array = []              # chao em chamas: {"at", "radius", "left", "tick"}
@@ -149,6 +150,8 @@ func _ready() -> void:
 	class_skills.main = self
 	boss_arena.main = self
 	add_child(boss_arena)
+	world_boss.main = self
+	add_child(world_boss)
 	boss_mechanics = BossMechanics.new()
 	boss_mechanics.player = player
 	boss_mechanics.hero = hero
@@ -366,7 +369,8 @@ func _restore_journey(data: Dictionary) -> void:
 	if journey.loaded != "":
 		var id: String = journey.loaded
 		journey.loaded = ""
-		_load_area(id)
+		if id != Net.BOSS_AREA:          # a arena do Chefe Mundial so existe enquanto o servidor a mantem aberta
+			_load_area(id)
 	var lost := func(at: Vector3): return not Village.contains(at) and (at.x < Dungeon.SPLIT or dungeon == null)
 	if lost.call(player.pos):
 		player.pos = world.free_spot(Village.START)
@@ -485,6 +489,8 @@ func _mark_map() -> void:
 		marks.append([Village.CHEST, Color(0.9, 0.65, 0.2), "Baú"])
 		marks.append([Village.FORGE, Color(1.0, 0.55, 0.2), "Forja"])
 		marks.append([Village.MONUMENT, Color(1.0, 0.3, 0.25), "Monumento"])
+		if not world_boss.mark().is_empty():
+			marks.append(world_boss.mark())
 	elif dungeon != null:
 		for stone in _waypoints_here():
 			marks.append([stone.at, Color(0.4, 0.7, 1.0), "Waypoint"])
@@ -599,6 +605,8 @@ func _gate_target(gate: Dictionary) -> Array:
 			return [Campaign.next_of(id), "entrada"]
 		"dg":
 			return [Campaign.AREAS[id].dg, "entrada"]
+	if Campaign.AREAS[id].get("world", false):
+		return ["vila", "portal"]
 	return [Campaign.AREAS[id].map, "dg"]
 
 
@@ -1255,6 +1263,9 @@ func _watch_quest() -> void:
 # --------------------------------------------------------------- chefe e bau da DG
 
 func _on_boss_died(monster: Monster) -> void:
+	if dungeon != null and dungeon.world_boss:
+		world_boss.on_died(monster)
+		return
 	journey.bosses[journey.loaded] = true
 	inventory.restock()           # chefe derrotado = mapa concluido: o mercador renova a vitrine
 	var map: String = Campaign.AREAS[journey.loaded].map
@@ -1276,6 +1287,8 @@ func _update_boss_chest() -> void:
 		return
 	if not dungeon.dead.has(dungeon.boss_slot) or journey.place(journey.loaded).chest:
 		return
+	if dungeon.world_boss and not world_boss.earned():
+		return              # o bau do Chefe Mundial e de quem bateu nele
 	_boss_chest = world.sprite("vila/bau_chefe")
 	var ground := Iso.to_screen(dungeon.chest).round()
 	_boss_chest.position = ground + Vector2(0, -70)
@@ -1368,8 +1381,18 @@ func _empty_boss_chest() -> void:
 	var prizes: Array = [_prize("raro", level)]
 	for i in Progress.CHEST_ITEMS:
 		prizes.append(Items.random(level, _find(), "magico", journey.loaded, _loot_act()))
-	if randf() < Progress.CHEST_UNIQUE:
-		prizes.append(_prize("unico", level, journey.loaded))
+	# Chefe Mundial: os primeiros do placar levam mais; os unicos vem de qualquer chefe do Ato 2.
+	var source: String = journey.loaded
+	var unique_chance := Progress.CHEST_UNIQUE
+	if dungeon.world_boss:
+		source = Campaign.ASPECTS.keys().filter(func(id): return Campaign.act_of(id) == 2).pick_random()
+		var extra: Array = world_boss.bonus()
+		for i in extra[0]:
+			prizes.append(_prize("raro", level + 1))
+		if extra[1]:
+			unique_chance = 1.0
+	if randf() < unique_chance:
+		prizes.append(_prize("unico", level, source))
 	if randf() < Progress.CHEST_SET:
 		prizes.append(_prize("conjunto", level))
 	if randf() < 0.35:
@@ -1436,6 +1459,9 @@ Clique: encher os frascos" if _well_at(mouse) else ""), Village.WELL + Vector3.U
 		shown.append(["Sacerdotisa Ilda", Village.PRIESTESS + Vector3.UP * 2.5,
 				Color(1.0, 0.9, 0.4) if mark != "" else Color(0.95, 0.9, 0.78)])
 		_show_quest_mark(mark)
+		var gate := world_boss.label(mouse)
+		if not gate.is_empty():
+			shown.append(gate)
 	elif _boss_chest != null and not _chest_opening:
 		shown.append(["Baú do chefe", dungeon.chest + Vector3.UP * 1.7, Color(1.0, 0.82, 0.35)])
 	shown.append_array(quest_events.labels(mouse))
@@ -2464,7 +2490,8 @@ func _on_monster_died(monster: Monster) -> void:
 		quality += 1
 	if monster.info.get("boss", false):
 		# O chefe sempre paga: dois itens, no minimo raros. O grupo nao muda isso.
-		if rolls:
+		# O Chefe Mundial nao larga nada no chao: cada um tem o seu bau.
+		if rolls and not monster.info.get("world", false):
 			drop_random_loot(monster.pos, Progress.BOSS_ITEMS, quality + Progress.BOSS_BONUS, "raro", journey.loaded)
 		hotbar.notify("%s derrotado!" % monster.info.name)
 		_give_core(monster.pos)
@@ -2830,6 +2857,8 @@ func _left_click(screen: Vector2, attack := true) -> void:
 		go_master()
 	elif _boss_chest_at(screen):
 		go_boss_chest()
+	elif world_boss.portal_at(screen):
+		world_boss.go_portal()
 	elif quest_events.spot_under(screen) >= 0:
 		quest_events.go(quest_events.spot_under(screen))
 	elif not _gate_at(screen).is_empty():

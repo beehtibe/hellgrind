@@ -49,7 +49,11 @@ const BOSSES := {
 		"final": {"name": "Olho da Tempestade", "at": [0.5, 0.2], "safe": 2.0, "warn": 4.5}},
 	"catedral": {"moves": ["foice", "teia", "aureola", "giro", "metades", "raios", "grade"],
 		"final": {"name": "Juízo Final", "at": [0.75, 0.5, 0.25], "safe": 1.6, "warn": 4.2, "dash": true}},
+	# ---------------------------------------------------------------- Chefe Mundial
+	"mundial": {"moves": ["metades", "meteoros", "correntes", "giro", "nova", "chuva", "investida"],
+		"final": {"name": "Fome do Devorador", "at": [0.66, 0.33], "safe": 2.6, "warn": 5.0}},
 }
+const WORLD_HARD := 0.6      # o quanto o Chefe Mundial aperta (0 = o primeiro chefe, 1 = o ultimo)
 
 var bestiary: Bestiary
 var player: Player
@@ -96,6 +100,8 @@ func advance(delta: float) -> void:
 
 
 func _id(monster: Monster) -> String:
+	if Campaign.AREAS.mundial.boss[1] == monster.info.name:
+		return "mundial"
 	for id in ORDER:
 		if Campaign.AREAS[id].boss[1] == monster.info.name:
 			return id
@@ -103,6 +109,8 @@ func _id(monster: Monster) -> String:
 
 
 func _difficulty(id: String) -> float:
+	if id == "mundial":
+		return WORLD_HARD
 	return maxf(ORDER.find(id), 0.0) / (ORDER.size() - 1)
 
 
@@ -114,7 +122,11 @@ func _center(monster: Monster) -> Vector3:
 
 ## Quem esta fora da sala do chefe nao leva golpe dele.
 func _in_arena(monster: Monster) -> bool:
-	return Iso.flat(player.pos, _center(monster)) <= Dungeon.ARENA_RADIUS + 0.2
+	return Iso.flat(player.pos, _center(monster)) <= _radius() + 0.2
+
+
+func _radius() -> float:
+	return world.dungeon.arena_radius if world.dungeon != null else Dungeon.ARENA_RADIUS
 
 
 # ------------------------------------------------------------------- repertorio
@@ -542,7 +554,7 @@ func _line(from: Vector3, dir: Vector3, length: float, width: float) -> Dictiona
 ## A arena inteira, menos o refugio.
 func _all_but(center: Vector3, refuge: Vector3, radius: float) -> Dictionary:
 	var offset := refuge - center
-	var reach := Dungeon.ARENA_RADIUS + 0.6
+	var reach := _radius() + 0.6
 	var band := func(t: float):
 		var quads := []
 		var last_in := Vector2.ZERO
@@ -816,7 +828,7 @@ func _near(at: Vector3, spread: float) -> Vector3:
 ## Um ponto livre dentro da sala, para onde o chefe pode pular.
 func _reach(m: Monster, point: Vector3) -> Vector3:
 	var center := _center(m)
-	return world.free_spot(center + (point - center).limit_length(Dungeon.ARENA_RADIUS - 1.2))
+	return world.free_spot(center + (point - center).limit_length(_radius() - 1.2))
 
 
 # ----------------------------------------------------------------------- elites

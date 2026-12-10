@@ -12,6 +12,8 @@ const GREEN := Color(0.45, 0.95, 0.42)
 const RED := Color(0.95, 0.4, 0.32)
 const ASK_EVERY := 2.0          # de quanto em quanto tempo pergunta aos servidores se estao ligados
 const GIVE_UP := 3.5            # sem resposta nesse tempo = desligado
+const KNOCK_EVERY := 6.0        # sem a porta da consulta, bate na porta do jogo de quanto em quanto tempo
+const KNOCK_WAIT := 3.0
 const LEFT := 110.0
 const WIDTH := 400.0
 
@@ -23,6 +25,8 @@ var online_page := VBoxContainer.new()
 var _name_box := LineEdit.new()
 var _server := ""                  # nome do servidor escolhido ("Mascote"); o endereco fica escondido
 var _server_row := VBoxContainer.new()
+var game_port := Net.PORT          # portas consultadas (o teste troca para nao bater no servidor de verdade)
+var status_port := Net.STATUS_PORT
 var _probes := {}                  # endereco -> {"udp", "sent", "first", "reply", "ping"}
 var _ask_in := 0.0
 var _shown := ""                   # o que os cartoes mostram, para so remontar quando mudar
@@ -206,8 +210,13 @@ func _state_of(entry: Dictionary) -> Dictionary:
 		return {"state": "offline", "no_address": true} if local.get("first", -1.0) >= 0.0 and _late(local) else {"state": "consultando"}
 	var probe: Dictionary = _probes.get(address, {})
 	if probe.get("reply", {}).is_empty():
-		# Sem resposta na porta da consulta: o servidor pode estar ligado mesmo assim (porta 7778 fechada no roteador).
-		return {"state": "mudo"} if _late(probe) else {"state": "consultando"}
+		# Sem resposta na porta da consulta (7778 fechada no roteador): confirma pela porta do jogo.
+		var now := Time.get_ticks_msec() / 1000.0
+		if now - float(probe.get("alive", -100.0)) < KNOCK_EVERY * 2.5:
+			return {"state": "online", "players": -1, "ping": int(probe.get("knock_ping", 0)), "here": false}
+		if probe.get("knocks", 0) >= 1 and _late(probe):
+			return {"state": "offline"}
+		return {"state": "consultando"}
 	return _reply_state(probe, false)
 
 
@@ -217,6 +226,41 @@ func _reply_state(probe: Dictionary, here: bool) -> Dictionary:
 		return {"state": "versao", "here": here}
 	return {"state": "online", "players": int(reply.get("jogadores", 0)), "max": int(reply.get("max", 0)), "here": here,
 			"ping": int(probe.get("ping", 0))}
+
+
+## A porta da consulta nao respondeu: abre e fecha uma conexao na porta do jogo so para ver se o servidor atende.
+## (O servidor ignora quem entra e sai sem se apresentar.)
+func _knock(probe: Dictionary, now: float) -> void:
+	if probe.get("local", false) or not probe.reply.is_empty() or now - float(probe.first) < 1.0:
+		return
+	var knock = probe.get("knock")
+	if knock == null:
+		if now - float(probe.get("knocked", -100.0)) < KNOCK_EVERY:
+			return
+		var host := ENetConnection.new()
+		if host.create_host(1) != OK:
+			return
+		host.compress(ENetConnection.COMPRESS_RANGE_CODER)      # igual ao servidor, senao a resposta nao e entendida
+		var port: int = probe.address.get_slice(":", 1).to_int() if probe.address.contains(":") else game_port
+		var peer := host.connect_to_host(probe.address.get_slice(":", 0), port)
+		if peer == null:
+			host.destroy()
+			return
+		probe.knock = {"host": host, "peer": peer, "start": now}
+		probe.knocked = now
+		return
+	var event: Array = knock.host.service(0)
+	if event[0] == ENetConnection.EVENT_CONNECT:
+		probe.alive = now
+		probe.knock_ping = int((now - float(knock.start)) * 1000.0)
+	elif event[0] != ENetConnection.EVENT_DISCONNECT and now - float(knock.start) < KNOCK_WAIT:
+		return
+	if event[0] == ENetConnection.EVENT_CONNECT:
+		knock.peer.peer_disconnect_now()
+		knock.host.flush()
+	knock.host.destroy()
+	probe.erase("knock")
+	probe.knocks = int(probe.get("knocks", 0)) + 1
 
 
 func _late(probe: Dictionary) -> bool:
@@ -263,7 +307,8 @@ func _server_card(entry: Dictionary, info: Dictionary) -> void:
 	var about: String = entry.get("descricao", "")
 	match info.state:
 		"online":
-			detail.text = "%d de %d jogando  ·  %s" % [info.players, info.max, "neste computador" if info.here else "%d ms" % info.ping]
+			var where: String = "neste computador" if info.here else "%d ms" % info.ping
+			detail.text = "Ligado  ·  " + where if info.players < 0 else "%d de %d jogando  ·  %s" % [info.players, info.max, where]
 		"offline":
 			detail.text = "Ainda sem endereço publicado" if info.get("no_address", false) \
 					else "Desligado agora" + ("  ·  " + about if about != "" else "")
@@ -301,8 +346,8 @@ func _ask_servers() -> void:
 	for address: String in targets:
 		if not _probes.has(address):
 			var udp := PacketPeerUDP.new()
-			udp.set_dest_address(address.get_slice(":", 0), Net.STATUS_PORT)
-			_probes[address] = {"udp": udp, "first": now, "reply": {}, "sent": now}
+			udp.set_dest_address(address.get_slice(":", 0), status_port)
+			_probes[address] = {"udp": udp, "first": now, "reply": {}, "sent": now, "address": address, "local": address == "127.0.0.1"}
 		var probe: Dictionary = _probes[address]
 		probe.sent = now
 		probe.udp.put_packet(Net.STATUS_ASK.to_utf8_buffer())
@@ -326,6 +371,7 @@ func _process(delta: float) -> void:
 		if not probe.reply.is_empty() and now - float(probe.get("seen", now)) > GIVE_UP + ASK_EVERY:
 			probe.reply = {}          # parou de responder: desligou
 			probe.first = now - GIVE_UP - 0.01
+		_knock(probe, now)
 	_fill_servers(false)
 
 

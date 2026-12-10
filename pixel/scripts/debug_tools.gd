@@ -104,6 +104,12 @@ func setup(owner: Node, window: DebugMenu) -> void:
 		menu.add_tab("Ato %d" % act, places)
 	menu.add_tab("Mundo", [
 		b.call("Ir: Vila", func(): _go("vila")),
+		b.call("Abrir o Chefe Mundial agora (online)", func():
+			if not Net.online():
+				menu.say("O Chefe Mundial só existe jogando online")
+				return
+			Net.boss_force()
+			menu.say("Pedido ao servidor: o portal abre na vila")),
 		b.call("Despertar waypoints", _wake_all),
 		b.call("Liberar dificuldades", func(): main.journey.unlocked = Progress.DIFFICULTIES.size() - 1; menu.say("Dificuldades liberadas: escolha no Monumento da vila")),
 		b.call("Derrotar todos os chefes", _bosses),
